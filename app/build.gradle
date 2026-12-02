@@ -1,0 +1,21 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'com.yy.hqsk'
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = 'com.yy.hqsk'
+        minSdk = 28
+        targetSdk = 36
+        versionCode = 10010
+        versionName = '1.00.07'
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}

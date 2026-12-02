@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">环球食客</string>
+    <string name="home">首页</string>
+    <string name="categories">分类</string>
+    <string name="health">健康</string>
+    <string name="profile">我的</string>
+    <string name="user_agreement">用户协议</string>
+    <string name="privacy_policy">隐私政策</string>
+    <string name="loading">正在加载</string>
+    <string name="consent_first_title">用户协议和隐私政策</string>
+    <string name="consent_first_message">请阅读《%1$s》和《%2$s》，了解服务条款和个人信息处理方式。阅读后可选择是否继续使用应用。</string>
+    <string name="consent_second_title">确认提示</string>
+    <string name="consent_second_message">进入应用前需要同意《%1$s》和《%2$s》。你可以继续阅读，也可以退出应用。</string>
+    <string name="consent_accept">同意并接受</string>
+    <string name="consent_decline">暂不同意</string>
+    <string name="consent_continue">同意并继续</string>
+    <string name="consent_exit">退出应用</string>
+    <string name="reload">重新加载</string>
+    <string name="page_unavailable">网页暂时无法加载</string>
+    <string name="connection_tip">检查网络连接后重试。</string>
+    <string name="http_error">网页服务器返回 HTTP %1$d。</string>
+    <string name="browser_unavailable">设备上没有可用的浏览器。</string>
+</resources>
