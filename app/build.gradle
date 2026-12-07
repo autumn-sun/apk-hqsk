@@ -2,9 +2,19 @@ plugins {
     id 'com.android.application'
 }
 
+dependencies {
+    implementation 'com.github.gzu-liyujiang:Android_CN_OAID:4.2.17'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
+
 android {
     namespace = 'gc.cp.jsj'
     compileSdk = 37
+
+    buildFeatures {
+        buildConfig = true
+    }
 
     defaultConfig {
         applicationId = 'gc.cp.jsj'
@@ -12,10 +22,31 @@ android {
         targetSdk = 36
         versionCode = 10010
         versionName = '1.00.07'
+        buildConfigField 'int', 'BUSINESS_APP_ID', '6007'
+    }
+
+    flavorDimensions += 'environment'
+    productFlavors {
+        dev {
+            dimension 'environment'
+            buildConfigField 'String', 'API_ENVIRONMENT', '"test"'
+        }
+        prod {
+            dimension 'environment'
+            buildConfigField 'String', 'API_ENVIRONMENT', '"production"'
+        }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType('release')) { variant ->
+        if (variant.productFlavors.any { it.second == 'dev' }) {
+            variant.enable = false
+        }
     }
 }

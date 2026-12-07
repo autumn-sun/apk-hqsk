@@ -91,11 +91,13 @@ public final class MainActivity extends Activity {
     private String compatibilityScript;
     private boolean clearHistoryOnFinish;
     private boolean pageFailed;
+    private Bundle restoredWebState;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (state != null) {
+            restoredWebState = state.getBundle("web");
             selectedTab = Tab.valueOf(state.getString("tab", Tab.HOME.name()));
             currentUrl = state.getString("page");
             confirmingRefusal = state.getBoolean("confirming_refusal");
@@ -109,8 +111,13 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::navigateBack);
         }
+        continueStartup();
+    }
+
+    private void continueStartup() {
         if (getPreferences(MODE_PRIVATE).getBoolean(CONSENT_VERSION, false)) {
-            startContent(state == null ? null : state.getBundle("web"));
+            startContent(restoredWebState);
+            restoredWebState = null;
         } else {
             showConsent(confirmingRefusal);
         }
@@ -367,7 +374,7 @@ public final class MainActivity extends Activity {
     private String withAppInfo(String url) {
         return Uri.parse(url).buildUpon()
                 .appendQueryParameter("appName", getString(R.string.app_name))
-                .appendQueryParameter("appId", "2009").toString();
+                .appendQueryParameter("appId", Integer.toString(BuildConfig.BUSINESS_APP_ID)).toString();
     }
 
     private void open(String url, boolean clearHistory) {
@@ -521,6 +528,8 @@ public final class MainActivity extends Activity {
             Bundle webState = new Bundle();
             webView.saveState(webState);
             state.putBundle("web", webState);
+        } else if (restoredWebState != null) {
+            state.putBundle("web", restoredWebState);
         }
     }
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">agg.test.yuyongcompany.com</domain>
+        <domain includeSubdomains="false">hap-api.test.yuyongcompany.com</domain>
+    </domain-config>
+</network-security-config>
