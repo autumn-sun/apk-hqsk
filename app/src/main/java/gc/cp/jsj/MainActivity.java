@@ -1,4 +1,4 @@
-package com.yy.hqsk;
+package gc.cp.jsj;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
     private static final String HOST = "static.yuyongcompany.com";
     private static final String BASE_PATH = "/app/recipe/app-common-v10001/";
     private static final String BASE_URL = "https://" + HOST + BASE_PATH;
-    private static final String AGREEMENT_URL = "https://" + HOST + "/app/public/html/shyuyong/";
+    private static final String AGREEMENT_URL = "https://" + HOST + "/app/public/html/hngc/";
     private static final int PAPER = 0xfffafafa;
     private static final String CONSENT_VERSION = "accepted_policy_1";
     private static final int WHITE = 0xffffffff;
@@ -153,7 +153,8 @@ public final class MainActivity extends Activity {
         confirmingRefusal = second;
         String userLink = "<a href=\"" + AGREEMENT_URL + "UserAgreement.html\">"
                 + getString(R.string.user_agreement) + "</a>";
-        String privacyLink = "<a href=\"" + withAppInfo(AGREEMENT_URL + "PrivacyAgreement.html")
+        String privacyLink = "<a href=\"" + Uri.parse(AGREEMENT_URL + "PrivacyAgreement.html").buildUpon()
+                .appendQueryParameter("appName", getString(R.string.app_name)).toString()
                 .replace("&", "&amp;") + "\">" + getString(R.string.privacy_policy) + "</a>";
         CharSequence message = Html.fromHtml(getString(
                 second ? R.string.consent_second_message : R.string.consent_first_message,

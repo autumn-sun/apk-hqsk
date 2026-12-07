@@ -4,7 +4,7 @@
 
     const origin = "https://static.yuyongcompany.com";
     const recipes = origin + "/app/recipe/app-common-v10001/";
-    const agreements = origin + "/app/public/html/shyuyong/";
+    const agreements = origin + "/app/public/html/hngc/";
     const routes = new Map([
         ["/pages/search/index", [recipes + "search.html", ["search"]]],
         ["/pages/detail/index", [recipes + "detail.html", ["id"]]],
@@ -12,7 +12,7 @@
         ["/pages/mine/history", [recipes + "history.html", []]],
         ["/pages/mine/car", [recipes + "car.html", []]],
         ["/pages/mine/user", [agreements + "UserAgreement.html", []]],
-        ["/pages/mine/privacy", [agreements + "PrivacyAgreement.html", ["appName", "appId"]]]
+        ["/pages/mine/privacy", [agreements + "PrivacyAgreement.html?appName=" + encodeURIComponent("简食记"), []]]
     ]);
 
     function navigateTo(options) {

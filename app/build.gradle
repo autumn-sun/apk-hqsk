@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = 'com.yy.hqsk'
+    namespace = 'gc.cp.jsj'
     compileSdk = 37
 
     defaultConfig {
-        applicationId = 'com.yy.hqsk'
+        applicationId = 'gc.cp.jsj'
         minSdk = 28
         targetSdk = 36
         versionCode = 10010

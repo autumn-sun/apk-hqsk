@@ -6,7 +6,6 @@ local.properties
 .DS_Store
 
 # Local release signing and build artifacts
-*.jks
 *.keystore
 *.p12
 *.pfx
