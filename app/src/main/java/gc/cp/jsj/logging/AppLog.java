@@ -19,7 +19,8 @@ public final class AppLog {
         TRACKER_INIT("埋点/初始化"),
         ATTRIBUTION("归因/缓存"),
         RISK("风控/流程"),
-        WEBVIEW("网页/加载");
+        WEBVIEW("网页/加载"),
+        RECIPE("菜谱/本地");
 
         final String label;
         Category(String label) { this.label = label; }

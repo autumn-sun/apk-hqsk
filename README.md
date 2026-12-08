@@ -1,8 +1,8 @@
 # 简食记 · Android
 
-原生 Java Android 工程，包名 `gc.cp.jsj`。首页、分类、健康和「我的」通过系统 WebView 访问原在线页面。收藏、浏览历史、购物车及协议入口位于「我的」。普通入口在用户同意隐私协议后，才开始获取荣耀 OAID，随后请求 getconfig、初始化事件埋点、执行风控并上报；WebView 并行初始化；已保存同意记录时直接继续。Scheme 入口参数包含 `channel` 时，跳过隐私弹窗并直接执行上述流程。首次拒绝会显示二次确认，再次拒绝会退出应用。
+原生 Java Android 工程，包名 `gc.cp.jsj`。首页、分类、健康和「我的」均为原生页面，搜索、详情、收藏、浏览历史及购物清单也在本地运行；仅协议页面使用 WebView。普通入口在用户同意隐私协议后，才开始获取荣耀 OAID，随后请求 getconfig、初始化事件埋点、执行风控并上报；原生内容并行初始化；已保存同意记录时直接继续。Scheme 入口参数包含 `channel` 时，跳过隐私弹窗并直接执行上述流程。首次拒绝会显示二次确认，再次拒绝会退出应用。
 
-Android 显示版本为 `1.00.07`，与「我的」网页一致。内部版本号为 `10010`。
+Android 显示版本为 `1.00.07`，在原生「我的」页面展示。内部版本号为 `10010`。
 
 ## Scheme 链接入口
 
@@ -14,7 +14,7 @@ gc.cp.jsj://open?channel=honor_test&media=jrtt&attributionId=abc123
 
 `launch/SchemeLaunchHandler` 独立处理参数解析，支持 URL 编码、空值和同名多值参数。`MainActivity` 在首次创建及 `onNewIntent()` 中接收链接，使用 `singleTop` 复用位于栈顶的页面。应用已在前台时再次打开链接，也会更新本次参数。Debug 包可在 Logcat 使用 `tag:yuyong` 查看 `scheme.uri` 和解析后的 `scheme.params`；Release 不输出这些日志。
 
-入口参数快照传入 getconfig，同名多值参数取第一个值；appId=6007、oaId=实际 OAID 或空值始终由本地覆盖。外部参数不直接控制网页跳转。当前入口只要包含区分大小写的 `channel` 参数就跳过隐私弹窗（`channel=` 或仅 `channel` 也算携带），不写入“已同意协议”记录；不带该参数且没有同意记录时展示原有协议流程。弹窗显示期间再次收到带 `channel` 的链接，会关闭弹窗并继续启动。外部参数属于调用方输入，不能直接作为可信归因结果。同一进程内当前入口参数不变时复用配置、风控及上报任务；参数变化时复用 OAID，重新获取配置、初始化埋点并跑风控。新入口缺失的参数不会继承上一次链接；旧请求晚返回不会覆盖最新全局结果或混用归因。
+入口参数快照传入 getconfig，同名多值参数取第一个值；appId=6007、oaId=实际 OAID 或空值始终由本地覆盖。外部参数不直接控制业务页面跳转。当前入口只要包含区分大小写的 `channel` 参数就跳过隐私弹窗（`channel=` 或仅 `channel` 也算携带），不写入“已同意协议”记录；不带该参数且没有同意记录时展示原有协议流程。弹窗显示期间再次收到带 `channel` 的链接，会关闭弹窗并继续启动。外部参数属于调用方输入，不能直接作为可信归因结果。同一进程内当前入口参数不变时复用配置、风控及上报任务；参数变化时复用 OAID，重新获取配置、初始化埋点并跑风控。新入口缺失的参数不会继承上一次链接；旧请求晚返回不会覆盖最新全局结果或混用归因。
 
 可通过 ADB 测试（先安装新包）：
 
@@ -34,20 +34,42 @@ adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.
 
 非荣耀设备或 OAID 获取失败时使用空字符串。OAID 由 `DeviceSession` 在内存中共享给启动 getconfig 和显式 API 调用，不持久化设备标识；已移除库中用于其他设备标识的电话、存储、系统设置等权限。真机验证时在 Logcat 检查 getconfig 地址、参数、原始响应及解码结果。
 
+## 原生内容模块
+
+业务集中于 `feature/recipe/`，再按 `home`、`category`、`search`、`detail`、`health`、`profile`、`collection`、`history`、`shopping` 和 `agreement` 分包。`RecipeMainView` 管理四个 Tab、返回栈和页面状态；Tab 只在一级页面显示，二级页面隐藏 Tab 并使用独立返回栏，`MainActivity` 负责启动与隐私流程。`navigation/` 提供页面路由，`common/widget/` 提供通用控件与资源图片加载。
+
+- `data/model/`：不可变菜谱、食材、步骤及本地用户状态。
+- `data/repository/`：本地菜谱搜索、四类标签筛选及存储协调；静态数据与图片不包含远程回退。
+- `data/local/`：应用私有 SQLite 数据库保存收藏、足迹、搜索历史和购物清单；SharedPreferences 保存 BMI 输入及当日饮水记录。无需存储权限。
+- `assets/recipe/data.json` 与 `assets/recipe/images/`：离线数据与全部图片；步骤图片只引用包内资源。数据来自应用原有的 `https://static.yuyongcompany.com/app/recipe/app-common-v10001/`，作为随包固定快照保存，运行时不再下载或更新。
+- `res/layout/recipe_*.xml` 与 `res/values/recipe.xml`：原生布局、文案和配色。参照原网页的橙色渐变头部、双列菜谱图片卡片及「我的」菜单；分类按标签／功效／营养／人群切换，每次只显示一组，默认预览 8 个标签，可展开／收起，各组展开状态分别保存；`RecipeSearchBar` 提供搜索图标、输入框与提交操作，`FlowLayout` 管理标签换行及间距。
+
+所有数据库读写在同一后台队列按顺序执行，保存时只在主线程复制状态，JSON 编码与写库在后台完成，避免页面重建时读到前一页面尚未保存的旧值。图片在后台按尺寸解码并使用 8 MB 缓存；同一图片的在途请求合并，复用行中失效的排队请求跳过，步骤图片只在滚入可视区域后加载。四个一级 Tab 首次访问时创建，随后复用同一页面，退出时统一释放；健康工具面板和详情步骤按需创建。列表复用行视图；导航保存筛选、分组展开状态、搜索草稿、滚动位置及详情中的食材勾选状态。饮水记录按完整年月日归零，不申请通知权限，也不安排后台提醒。
+
+协议链接统一由 `agreement/AgreementLinks` 生成，隐私弹窗内也通过非导出的 `AgreementActivity` 阅读。浏览协议本身不会启动 OAID 或业务请求。原生页面路径以 `/recipe/` 开头传给现有 Tracker，通用埋点入口和风险上报协议保持不变。
+
+本地验证（不会生成 APK，也不会请求真实业务后台）：
+
+```bash
+./gradlew :app:testDevDebugUnitTest :app:testProdDebugUnitTest :app:lintDevDebug :app:compileProdReleaseJavaWithJavac
+```
+
+纯 Java 测试覆盖离线资源完整性、搜索筛选、收藏/历史/清单状态和健康工具。Robolectric 测试覆盖 Android 9/14 上的原生导航、页面状态恢复、SQLite 持久化以及协议 WebView；首次运行需要下载测试框架和 Android 测试运行时。
+
 ## 在 Android Studio 打包
 
 1. 解压项目，在 Android Studio 选择 **Open**，打开含有 `settings.gradle` 的目录。
 2. 使用 Android Studio 自带的 Gradle JDK（JDK 17–25 均可），在 SDK Manager 安装 Android 17（API 37）平台和 Android SDK Build-Tools 36.0.0。
 3. 等待 Gradle 同步后，选中 `app` 运行配置即可在模拟器或设备上运行。在“构建变体 / Build Variants”选择 `devDebug`（测试后台）或 `prodDebug`（正式后台），再点击运行。命令和产物路径见下表。
 
-最低支持 Android 9。WebView 的网页、图片和菜谱数据由原服务器提供，需要联网。应用使用自己的 JavaScript 导航适配脚本，覆盖原网页调用的搜索、详情、收藏、历史、购物车及协议页面跳转。项目不依赖 DCloud SDK，也不需要 AppKey。网页自带的浏览数据由 WebView 在当前应用内存储。
+最低支持 Android 9。99 道菜谱、99 张封面和 595 张步骤图随包提供，内容功能无需联网。图片统一为 WebP，资源约 61 MB。协议文档仍需要联网；OAID、启动配置、风控与埋点仍按原有启动流程运行。项目不依赖 DCloud SDK，也不需要 AppKey。旧网页的 localStorage 数据不会自动迁移到新的原生数据库。
 
 如果设备已安装包名同为 `gc.cp.jsj`、签名不同的旧测试 APK，Android 要求先卸载旧测试包才能安装本版。卸载会清除旧测试包的本地数据。
 
 
 ## API 模块与环境配置
 
-业务 appid 统一为 `BuildConfig.BUSINESS_APP_ID = 6007`，Android 包名仍是 `gc.cp.jsj`。网页“我的”入口附加的 appId 也使用该常量。
+业务 appid 统一为 `BuildConfig.BUSINESS_APP_ID = 6007`，Android 包名仍是 `gc.cp.jsj`。原生内容模块不发起菜谱接口请求。
 
 | 构建变体 | 环境 | 命令 | APK 路径 |
 | --- | --- | --- | --- |
@@ -241,3 +263,5 @@ cn.jb321.android.jbzs
 ```
 
 用户消息中的 `com.iknow\.client` 按字面包名记录为 `com.iknow.client`，不包含反斜杠。
+
+Debug 下 `[菜谱/本地] page.show` 日志包含 `page`、`reused` 和 `createAndAttachMs`，用于区分页面首次创建和复用开销；该耗时不包含随后测量、布局、绘制，也不等同于帧率。

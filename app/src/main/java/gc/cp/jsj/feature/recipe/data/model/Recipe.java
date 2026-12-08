@@ -1,0 +1,62 @@
+package gc.cp.jsj.feature.recipe.data.model;
+
+import gc.cp.jsj.feature.recipe.common.util.ImmutableLists;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Immutable local recipe. Remote image fields are never used by the native feature. */
+public final class Recipe {
+    public record Ingredient(String name, String amount) {}
+    public record Step(String instruction, String image) {}
+    public final String id, title, cuisine, prepTime, cookTime, servings, image;
+    public final List<String> tags, efficacy, nutrition, target, tips;
+    public final List<Ingredient> ingredients;
+    public final List<Step> steps;
+
+    public Recipe(JSONObject json) {
+        id = json.optString("id");
+        if (!id.matches("[a-zA-Z0-9_-]+")) throw new IllegalArgumentException("Invalid recipe id");
+        title = json.optString("title");
+        cuisine = json.optString("cuisine");
+        prepTime = json.optString("prepTime");
+        cookTime = json.optString("cookTime");
+        servings = json.optString("servings");
+        image = "recipe/images/" + id + ".webp";
+        tags = strings(json.optJSONArray("tag"));
+        efficacy = strings(json.optJSONArray("efficacy"));
+        nutrition = strings(json.optJSONArray("nutrition"));
+        var people = new java.util.LinkedHashSet<>(strings(json.optJSONArray("target")));
+        people.addAll(strings(json.optJSONArray("Target")));
+        target = ImmutableLists.copyOf(people);
+        tips = strings(json.optJSONArray("tips"));
+        List<Ingredient> food = new ArrayList<>();
+        JSONArray array = json.optJSONArray("ingredients");
+        if (array != null) for (int i = 0; i < array.length(); i++) {
+            JSONObject item = array.optJSONObject(i);
+            if (item != null) food.add(new Ingredient(item.optString("name"), item.optString("amount")));
+        }
+        ingredients = ImmutableLists.copyOf(food);
+        List<Step> instructions = new ArrayList<>();
+        array = json.optJSONArray("steps");
+        if (array != null) for (int i = 0; i < array.length(); i++) {
+            JSONObject item = array.optJSONObject(i);
+            if (item == null) continue;
+            String path = item.optString("image");
+            String expected = "images/" + id + "-step" + (i + 1) + ".webp";
+            instructions.add(new Step(item.optString("instruction"), expected.equals(path) ? "recipe/" + path : ""));
+        }
+        steps = ImmutableLists.copyOf(instructions);
+    }
+
+    private static List<String> strings(JSONArray array) {
+        List<String> values = new ArrayList<>();
+        if (array != null) for (int i = 0; i < array.length(); i++) {
+            String value = array.optString(i, "").trim();
+            if (!value.isEmpty()) values.add(value);
+        }
+        return ImmutableLists.copyOf(values);
+    }
+}

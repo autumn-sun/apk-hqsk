@@ -43,6 +43,7 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
+        <activity android:name=".feature.recipe.agreement.AgreementActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

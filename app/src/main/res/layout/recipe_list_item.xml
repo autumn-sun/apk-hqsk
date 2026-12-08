@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="116dp"
+    android:orientation="horizontal" android:padding="12dp" android:gravity="center_vertical"
+    android:background="@drawable/recipe_card">
+    <gc.cp.jsj.feature.recipe.common.widget.RoundedImageView android:id="@+id/recipe_item_image" android:layout_width="112dp" android:layout_height="92dp"
+        android:scaleType="centerCrop" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:layout_marginStart="14dp" android:orientation="vertical">
+        <TextView android:id="@+id/recipe_item_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/recipe_ink" android:textSize="17sp" android:textStyle="bold" />
+        <TextView android:id="@+id/recipe_item_description" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:textColor="@color/recipe_muted" android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>

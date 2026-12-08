@@ -16,8 +16,4 @@
     <string name="consent_continue">同意并继续</string>
     <string name="consent_exit">退出应用</string>
     <string name="reload">重新加载</string>
-    <string name="page_unavailable">网页暂时无法加载</string>
-    <string name="connection_tip">检查网络连接后重试。</string>
-    <string name="http_error">网页服务器返回 HTTP %1$d。</string>
-    <string name="browser_unavailable">设备上没有可用的浏览器。</string>
 </resources>
