@@ -1,16 +1,35 @@
 # 简食记 · Android
 
-原生 Java Android 工程，包名 `gc.cp.jsj`。首页、分类、健康和「我的」通过系统 WebView 访问原在线页面。收藏、浏览历史、购物车及协议入口位于「我的」。当前分支启动时在后台读取荣耀 OAID，完成后自动调用一次 getconfig；页面进入原有隐私协议流程，用户同意后才初始化 WebView。OAID 与 getconfig 不需要用户点击弹窗，也不会阻塞页面启动。首次拒绝会显示二次确认，再次拒绝会退出应用。
+原生 Java Android 工程，包名 `gc.cp.jsj`。首页、分类、健康和「我的」通过系统 WebView 访问原在线页面。收藏、浏览历史、购物车及协议入口位于「我的」。普通入口在用户同意隐私协议后，才开始获取荣耀 OAID，随后请求 getconfig、初始化事件埋点、执行风控并上报；WebView 并行初始化；已保存同意记录时直接继续。Scheme 入口参数包含 `channel` 时，跳过隐私弹窗并直接执行上述流程。首次拒绝会显示二次确认，再次拒绝会退出应用。
 
 Android 显示版本为 `1.00.07`，与「我的」网页一致。内部版本号为 `10010`。
 
+## Scheme 链接入口
+
+支持 `gc.cp.jsj://open`，例如：
+
+```text
+gc.cp.jsj://open?channel=honor_test&media=jrtt&attributionId=abc123
+```
+
+`launch/SchemeLaunchHandler` 独立处理参数解析，支持 URL 编码、空值和同名多值参数。`MainActivity` 在首次创建及 `onNewIntent()` 中接收链接，使用 `singleTop` 复用位于栈顶的页面。应用已在前台时再次打开链接，也会更新本次参数。Debug 包可在 Logcat 使用 `tag:yuyong` 查看 `scheme.uri` 和解析后的 `scheme.params`；Release 不输出这些日志。
+
+入口参数快照传入 getconfig，同名多值参数取第一个值；appId=6007、oaId=实际 OAID 或空值始终由本地覆盖。外部参数不直接控制网页跳转。当前入口只要包含区分大小写的 `channel` 参数就跳过隐私弹窗（`channel=` 或仅 `channel` 也算携带），不写入“已同意协议”记录；不带该参数且没有同意记录时展示原有协议流程。弹窗显示期间再次收到带 `channel` 的链接，会关闭弹窗并继续启动。外部参数属于调用方输入，不能直接作为可信归因结果。同一进程内当前入口参数不变时复用配置、风控及上报任务；参数变化时复用 OAID，重新获取配置、初始化埋点并跑风控。新入口缺失的参数不会继承上一次链接；旧请求晚返回不会覆盖最新全局结果或混用归因。
+
+可通过 ADB 测试（先安装新包）：
+
+```bash
+adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "gc.cp.jsj://open?channel=honor_test&media=jrtt&attributionId=abc123" gc.cp.jsj'
+```
+
 ## 荣耀 OAID 与启动配置
 
-接入 [Android_CN_OAID 4.2.17](https://github.com/gzu-liyujiang/Android_CN_OAID/tree/4.2.17)，包含其荣耀及华为广告标识 SDK 依赖。每个应用进程在 `JsjApplication.onCreate()` 中立即发起一次检测，不等待隐私协议同意；切换前后台或旋转屏幕共享同一个检测结果。进程重新启动时重新获取。
+接入 [Android_CN_OAID 4.2.17](https://github.com/gzu-liyujiang/Android_CN_OAID/tree/4.2.17)，包含其荣耀及华为广告标识 SDK 依赖。`JsjApplication.onCreate()` 只创建服务，不获取 OAID 或发送启动请求。入口通过协议同意检查或携带 `channel` 后，由 `StartupCoordinator` 发起一次检测；切换前后台或旋转屏幕共享同一个检测结果。进程重新启动后重新检查入口条件，再获取 OAID。
 
 - `oaid/HonorOaidClient.java`：限制为荣耀设备，调用厂商接口（兼容使用华为服务的老荣耀），10 秒超时，保证结果只交付一次；不调用 `register()` 或通用 `clientId`，不回退读取 IMEI、AndroidID、GUID 或谷歌广告标识。
 - `oaid/OaidResult.java`：区分成功和失败，拒绝空值及全零值，保留 SDK 异常原因。
-- `startup/StartupConfigLoader.java`：等待 OAID 结果后，每个进程自动调用一次 getconfig，固定传入 `appId=6007`，`oaId` 使用 OAID 原始值，失败时为空字符串。多次 start 或重建 Activity 不会重复发起请求。
+- `startup/StartupConfigLoader.java`：等待 OAID 后调用 getconfig，固定传入 appId=6007、oaId=原始 OAID 或空值，并传递本轮入口参数；当前入口不变时复用请求，参数变化重新获取配置。
+- `startup/StartupCoordinator.java`：入口通过协议检查或携带 channel 后，启动 OAID → getconfig → 埋点初始化 → 风控 → 事件上报。OAID 每个进程只读取一次；SDK 客户端也在入口条件满足后才创建。
 - `MainActivity.java`：负责页面和原有隐私协议流程，不包含 OAID 弹窗或配置网络请求。
 
 非荣耀设备或 OAID 获取失败时使用空字符串。OAID 由 `DeviceSession` 在内存中共享给启动 getconfig 和显式 API 调用，不持久化设备标识；已移除库中用于其他设备标识的电话、存储、系统设置等权限。真机验证时在 Logcat 检查 getconfig 地址、参数、原始响应及解码结果。
@@ -46,25 +65,30 @@ Android 显示版本为 `1.00.07`，与「我的」网页一致。内部版本�
 | getconfig | GET agg/apiAppTest/config | POST agg/api/commonConfig | AES / AES |
 | getadInfoList | POST agg/adPosTest/adInfoList | POST agg/adPos/adList | AES / AES |
 | reqAdTracking | POST api/log/adTracking | POST api/log/adCompressTracking | GZIP 自定义编码 / 普通业务响应 |
+| reqEventTracking | POST api/log/eventTracking | POST api/log/eventCompressTracking | GZIP 自定义编码 / 普通业务响应 |
 
 前三个接口使用 aggHost：测试 `http://agg.test.yuyongcompany.com/`，正式 `http://agg.yuyongcompany.com/`。埋点使用 trackingHost：测试 `http://hap-api.test.yuyongcompany.com/`，正式 `http://hap-api.yuyongcompany.com/`。每个 flavor 的网络安全配置仅放行本环境的这两个 HTTP 域名，其他明文流量默认禁止。
 
 ### 按功能组织代码
 
-- `JsjApplication`：应用启动并发起一次 OAID 获取。
+- `JsjApplication`：创建进程级服务，入口条件满足后才由页面启动 OAID 流程。
 - `AppServices`：创建、组合进程级服务，通过 `AppServices.from(context)` 获取。
 - `config/ApiEnvironment`：环境与域名。
 - `device/DeviceSession`：OAID 结果、真实小写品牌与型号；请求异步等待 OAID 完成后发出，失败使用空值。
 - `oaid/`：荣耀 SDK 读取与结果模型。
 - `startup/StartupConfigLoader`：OAID 完成后的启动配置加载，保留请求 future 供后续业务使用。
-- `api/ApiEndpoint`：四个接口各自的路由及编解码契约。
+- `startup/StartupCoordinator`：通过入口检查后启动 OAID 和配置/风控流程，OAID 在进程内复用。
+- `tracking/`：基础参数、归因字段及通用事件入口，没有广告埋点或心跳方法。
+- `attribution/`：独立的归因 ID 持久化、服务端覆盖和本地回退，按环境及 appId 隔离。
+- `risk/`：全局状态、顺序规则、SIM/固定包名检测、结果上报与调试日志。
+- `api/ApiEndpoint`：五个接口各自的路由及编解码契约。
 - `api/AggApi`：接收三个聚合接口的 JSONObject 参数。
-- `api/EventTrackingApi`：接收广告埋点 JSONArray，不自动生成或上传事件。
+- `api/EventTrackingApi`：广告及普通事件各自独立的 JSONArray 传输入口；风控使用普通事件接口。
 - `network/`：HTTP 传输、请求头、JSON/业务响应解析、异步请求、错误分类。
 - `crypto/`：AES、GZIP 自定义编码及沿用的协议常量。
 - `cache/AdnConfigRepository`：可选的 ADN 配置缓存，24 小时有效，命中立即返回并后台刷新，相同 key 的在途请求复用。
 
-缓存 key 包含环境、appid、真实品牌和完整请求参数的 SHA-256；仅缓存成功响应，不缓存错误或空数据。`aggApi.getAdnConfig` 始终请求网络，需要参考项目缓存行为时使用 `adnConfigRepository.getAdnConfig`。其余三个接口不缓存；埋点不自动重试，避免重复上报。
+缓存 key 包含环境、appid、真实品牌和完整请求参数的 SHA-256；仅缓存成功响应，不缓存错误或空数据。`aggApi.getAdnConfig` 始终请求网络，需要参考项目缓存行为时使用 `adnConfigRepository.getAdnConfig`。其余接口的完整响应不做磁盘缓存；getconfig 中的 attributionId 字段独立持久化，当前入口配置请求仅在进程内去重。埋点不自动重试，避免重复上报。
 
 ### 业务侧调用
 
@@ -87,7 +111,7 @@ services.aggApi.getAdnConfig(params).whenComplete((data, error) -> {
 // 广告埋点：services.eventTrackingApi.reqAdTracking(events)  // events 是 JSONArray
 ```
 
-应用启动时仅自动调用 getconfig，参数为 `{ "appId": 6007, "oaId": "获取到的 OAID 或空字符串" }`。getAdnConfig、getadInfoList 和 reqAdTracking 仍由业务侧显式调用。接口层会快照调用时的 JSONObject / JSONArray，调用方随后修改原对象不会改变在途请求。网络回调在后台处理，UI 更新需要切回主线程。异常通过 CompletableFuture 返回，可沿 cause 链找到 `ApiException`，按 `HTTP`、`TRANSPORT`、`BUSINESS`、`PROTOCOL` 分类处理。
+入口通过协议同意检查或携带 channel 后自动调用 getconfig，参数为本轮入口参数加 `{ "appId": 6007, "oaId": "获取到的 OAID 或空字符串" }`，随后初始化埋点、执行风控并上报结果事件。getAdnConfig、getadInfoList 和 reqAdTracking 仍由业务侧显式调用。接口层会快照调用时的 JSONObject / JSONArray，调用方随后修改原对象不会改变在途请求。网络回调在后台处理，UI 更新需要切回主线程。异常通过 CompletableFuture 返回，可沿 cause 链找到 `ApiException`，按 `HTTP`、`TRANSPORT`、`BUSINESS`、`PROTOCOL` 分类处理。
 
 ### 请求头和编解码
 
@@ -95,7 +119,7 @@ services.aggApi.getAdnConfig(params).whenComplete((data, error) -> {
 
 AES 沿用 128 位原始 UTF-8 密钥、CBC、PKCS7（Java 对 AES 使用 PKCS5Padding 等价）、随机 16 位英文字母 IV。发送 `Base64(密文) + IV`，再包装成 `{ "data": "..." }`。GZIP 协议使用 UTF-8、GZIP、自定义 64 字符字典及逐位置偏移，同样包装在 data 字段中；不是标准 Base64，也不是 AES。
 
-响应先校验 HTTP 状态，再解析 code/status 外层，随后按接口解码 data/content。支持 boolean status 或数值 0/1，以及 code=0；编码接口兼容直接返回密文字符串。业务错误、坏密文、坏压缩数据等通过异常返回，不返回 null 冒充成功。网络连接和读取超时各为 15 秒。Debug 包使用下面的 getconfig 调试日志；Release 包不输出这些诊断数据，所有包都不记录鉴权头或协议密钥。
+响应先校验 HTTP 状态，再解析 code/status 外层，随后按接口解码 data/content。支持 boolean status 或数值 0/1，以及 code=0；编码接口兼容直接返回密文字符串。事件及广告埋点接口兼容 HTTP 成功状态下返回纯文本 `ok`（忽略首尾空白），表示该批上报已接收；配置接口仍严格解析。业务错误、坏密文、坏压缩数据等通过异常返回，不返回 null 冒充成功。网络连接和读取超时各为 15 秒。Debug 包使用下面的 getconfig 调试日志；Release 包不输出这些诊断数据，所有包都不记录鉴权头或协议密钥。
 
 ### 验证
 
@@ -104,23 +128,116 @@ AES 沿用 128 位原始 UTF-8 密钥、CBC、PKCS7（Java 对 AES 使用 PKCS5P
 ./gradlew :app:lintDevDebug :app:lintProdDebug
 ```
 
-协议测试使用合成设备数据和假的 HTTP 传输，覆盖 8 组环境/接口组合、请求头、空 OAID、异步等待、请求快照、GET 编码和错误分类。`app/src/test/resources/crypto-reference.json` 是参考项目原始 JavaScript 编解码函数生成的独立密文样本，用于检查 Java 实现跨语言兼容性。测试不会请求真实后台，也不会向正式环境写入埋点。
+协议测试使用合成设备数据和假的 HTTP 传输，覆盖 10 组环境/接口组合、请求头、空 OAID、异步等待、请求快照、GET 编码和错误分类。`app/src/test/resources/crypto-reference.json` 是参考项目原始 JavaScript 编解码函数生成的独立密文样本，用于检查 Java 实现跨语言兼容性。测试不会请求真实后台，也不会向正式环境写入埋点。
 
 
-### 启动 getconfig 的调试日志
+### 统一日志与接口诊断
 
-在 Android Studio 的 Logcat 中选择当前应用，输入过滤条件 `tag:JsjApi`，或在终端运行 `adb logcat -s JsjApi`。
+在 Android Studio 的 Logcat 中选择当前应用，输入过滤条件 `tag:yuyong`，或在终端运行 `adb logcat -s yuyong`。
 
-每次进程启动，OAID 获取结束后自动发起 getconfig，日志按以下标签输出：
+每轮入口通过检查后，复用或获取 OAID，再发起 getconfig；当前入口不变时复用任务。日志按以下标签输出：
 
 - `startup.oaid.status`、`startup.oaid.reason`：OAID 获取状态，失败时打印 SDK 具体原因。
 - `getconfig request.method`：当前环境实际的 GET / POST 方法。
 - `getconfig request.url`：真实请求地址；测试环境 GET 会包含已经 URL 编码的查询参数。
-- `getconfig request.params`：加密前的 JSON，只有 appId 和 oaId 两个字段。
+- `getconfig request.params`：加密前的 JSON，包含 appId、oaId 和本轮入口参数。
 - `getconfig request.body`：POST 的实际请求体；prodDebug 中为包装后的 AES 密文。
 - `getconfig response.httpStatus`：HTTP 状态码。
 - `getconfig response.raw`：服务器原始响应。
 - `getconfig response.result`：已解析外层且完成解密的业务返回结果。
 - `getconfig error`：失败分类、状态码/业务码和底层异常原因。
 
-长内容分段打印并标注序号，避免 Logcat 截断中文或响应结果。以上日志仅在 devDebug / prodDebug 开启，且仅针对 getconfig；prodRelease 不启用请求诊断。网络失败不会自动重试，也不会弹出结果窗口，页面继续原有启动流程。
+长内容分段打印并标注序号，避免 Logcat 截断中文或响应结果。以上日志仅在 devDebug / prodDebug 开启；新增 eventTracking 使用相同标签记录事件请求、响应和异常。prodRelease 不启用请求诊断。网络失败不会自动重试，也不会弹出结果窗口，页面继续原有启动流程。
+
+## 事件埋点与风控
+
+入口条件满足 → 获取/复用 OAID → getconfig → 保存/选择服务端或本地归因 → 初始化本轮埋点基础参数 → 黑白名单 → 归因 → IP → SIM → 15 个风险包 → 上报一次结果事件。风控在后台执行，不阻塞业务页面；当前通过全局结果供后续广告模块使用，不主动退出或重定向页面。
+
+默认规则集中在 `risk/RiskPolicy.java` 和 `risk/RiskEngine.java`：
+
+- 接口或本地 attributionId 为 `test-fail` 时直接判黑名单失败，黑名单优先；接口返回黑名单值也会覆盖缓存，后续缺少归因时仍不放行，直到接口返回新的有效归因覆盖它；接口 isDebugWhite 为 true/1/字符串 true 或 1 时直接通过。两种情况均不查询 SIM 或应用安装情况，但会初始化埋点并上报结果。
+- 普通用户优先使用接口返回的有效 attributionId，并覆盖本地缓存；接口未提供有效值时使用本地 attributionId，两者都没有才判定没有归因。null、空白和未替换的宏占位符均视为缺失，不覆盖有效缓存。链接中的同名参数只传给接口，不直接作为可信归因。
+- 接口 ip 为数字 1 或字符串 1 才通过。按归因、IP、SIM、固定包名的顺序执行，遇到失败即停止。
+- 双卡任一明确有卡即通过；PIN/PUK 锁定也属于有卡。只有所有逻辑卡槽均明确 ABSENT 才判为机器人；UNKNOWN、NOT_READY、无电话服务或查询异常单独记为检测失败，不冒充无卡。
+- 风险包命中任意一个即失败并记录包名。包名查询异常默认判失败；未安装通过。仅检查指定包名，没有申请 QUERY_ALL_PACKAGES 或电话权限。
+- 配置请求失败或配置类型错误时，全局状态为失败，使用已知基础参数上报失败原因，不执行四项检测。
+- 上报使用普通事件 `riskControl-ad`，eventResult 为字符串 1/0，eventReason 为中文原因数组的 JSON 字符串（例如 `["没有归因：attributionId 无有效值"]`），错误码单独保留在全局 decision.code 和调试日志中，附带毫秒耗时 ut；包名命中时增加 appPackage。上报失败独立记录，不改变已经作出的风控决定，不自动重试。
+
+归因缓存在应用私有 SharedPreferences `attribution_cache` 中，key 包含测试/正式环境及业务 appId，不申请存储权限。只保存 ID，不缓存整个配置响应，不设置过期时间；重启应用后仍保留，清除应用数据或卸载后删除。服务端有效新 ID 即使后续 IP、SIM 或包检测失败，也会覆盖旧 ID。存储写入在风控工作线程完成；写入失败会记录异常，并在当前进程保留新值，避免重新使用旧成功归因掩盖本轮已返回的黑名单。
+
+本地归因只补足归因步骤，后续 IP、SIM 和风险包检查照常执行。配置请求失败时，即使有本地归因仍按 CONFIG_ERROR 失败；此时仅使用本地 ID 补充失败事件的已知基础信息。过期轮次的晚到响应可以上报自己的结果，但不会覆盖当前缓存。
+
+最终风控通过且使用了本地归因时，eventReason 明确附加 `本次使用本地 attributionId=实际ID`，adverClickId、attributionId 和 extra 内的归因 ID 均使用该本地值。内部全局 decision 同时记录 attributionId 与 usedLocalAttribution；新接口归因覆盖后，来源切换回 SERVER，不再标记使用本地归因。
+
+黑名单优先、检测异常不通过以及新入口变化后刷新，是本次落地的默认边界策略；后续业务确认变化时在集中策略处调整。当前不会迁移参考项目的时间戳放行、来源黑名单、微信/支付宝检测或广告心跳。
+
+全局读取（先取一次快照，避免跨线程读取到不同轮次）：
+
+```java
+RiskState state = AppServices.from(context).risk.result;
+// state.status: NOT_STARTED / CHECKING / PASSED / FAILED
+// state.passed: null=尚未完成，true=通过，false=不通过
+boolean passed = Boolean.TRUE.equals(state.passed);
+// state.decision: code、reason、matchedPackage（完成后才非空）
+// state.decision.attributionId: 本轮实际使用的归因 ID
+// state.decision.usedLocalAttribution: 是否使用本地归因
+// state.reporting: NOT_STARTED / PENDING / SUCCEEDED / FAILED
+// state.reportingError: 上报失败原因，与风控失败原因分开
+```
+
+通用事件入口在埋点初始化后可调用，支持 JSONObject 单事件或 JSONArray 批量事件；返回 CompletableFuture，调用方处理成功或异常。Tracker 的 eventSwitch 保留接口配置值，但与参考 tracker.js 的通用 eventTrack 一致，不使用该开关屏蔽风控上报。
+
+```java
+AppServices services = AppServices.from(context);
+JSONObject event = new JSONObject()
+        .put("event", "custom-action")
+        .put("eventResult", "1")
+        .put("eventReason", "业务描述");
+services.tracker.eventTrack(event).whenComplete((response, error) -> {
+    // 网络回调不保证在主线程。
+});
+JSONObject base = services.tracker.initBaseParam();
+```
+
+基础字段沿用参考项目：appId、brand、model、originalBrand、make、appVer、oaid、singleStart、channel、media、adverClickId、campaignName/campaignId、planName/planId/planKey、creativeId、unionSite、extra、pos、startTs/endTs/clientTime 等。Android 中 originalBrand 使用真实小写品牌，packageName 为本轮启动的来源包名（未知为空字符串），versionCode 为 Android 系统版本字符串 Build.VERSION.RELEASE（例如 "15"），platform 为 android，快应用专有 city 留空。单进程 singleStart 复用；通用事件 pos 随网页路径更新，风控结果固定本轮入口标识。本轮选中的服务端/本地归因覆盖链接归因；jrtt 缺少归因时仅使用原链接推广字段补充计划信息，不伪造归因 ID。
+
+来源包名由 `launch/LaunchSourceResolver` 尝试获取：Android 15+ 优先使用 ComponentCaller；首次启动在 Android 14+ 再尝试 getLaunchedFromPackage，然后尝试 getCallingPackage，最后从 android-app 格式的 getReferrer 取包名。getLaunchedFromPackage 也需要满足调用方身份共享等系统条件，并不保证返回值。再次拉起时在 setIntent 后同步读取本次 caller/referrer，不沿用初次启动的 getLaunchedFromPackage/getCallingPackage。来源随本轮埋点快照固定，旋转屏幕保留本次来源；无法获取时传空字符串，不用当前应用包名替代，也不信任链接里的 packageName 参数。来源变化而链接参数不变时，新建风控/埋点上下文，但复用当前配置请求。Referrer 可能被调用方伪造，仅用于来源统计，不能当作安全认证。无需新增权限。应用版本仍通过 appVer 上报。
+
+所有项目自有日志统一使用固定 tag `yuyong`，与应用包名无关。统一入口为 `logging/AppLog`，新日志也通过该类输出。Android Studio 使用 `tag:yuyong`，命令行使用 `adb logcat -s yuyong`。消息前缀按类别区分：`[入口/Scheme]` 链接与参数、`[入口/来源]` 每条来源 API 的原始值/异常和最终包名、`[启动/隐私]` 入口判断、`[设备/OAID]` OAID 结果、`[接口/万能配置]` getconfig、`[接口/事件埋点]` eventTracking、`[埋点/初始化]` tracker.init、`[归因/缓存]` 实际归因、来源（SERVER/LOCAL/NONE）、缓存是否更新及存储异常、`[风控/流程]` 全局状态与上报结果、`[网页/加载]` 网页加载异常。每条日志还包含具体操作名称和分段序号，多行异常和长内容的每一段都会保留类别，避免 Logcat 截断。统一保留 Debug 输出、Release 关闭的规则。
+
+输出示例（tag 均为 yuyong）：
+
+```text
+[启动/隐私] startup.gate [1] = hasChannel=true savedConsent=false ...
+[设备/OAID] startup.oaid.status [1] = success
+[接口/万能配置] getconfig request.url [1] = ...
+[接口/事件埋点] eventTracking response.raw [1] = ok
+[风控/流程] risk.state [1] = round=1 status=PASSED passed=true ...
+```
+
+
+离线测试覆盖顺序短路、黑白名单、双卡及未知状态、15 个包与 Manifest 对齐、配置失败、上报失败、入口去重、外部参数覆盖保护，以及旧请求晚到时全局结果与事件归因隔离。测试不发送真实事件，也不生成或安装 APK。
+
+## 风控包名清单
+
+2026-12-07 用户指定以下 15 个包名，用于后续本机应用安装情况的风控检测。清单已接入固定包名检测，并在 Manifest 的 queries 中声明可见性；与启动来源包名黑名单分别处理。
+
+```text
+com.heytap.ocsp.client
+com.teamtalk.im
+kim.kuaishou.com
+com.ss.android.lark.kami
+com.huawei.welink
+com.bytedance.ad.deliver
+com.baidu.fengchao.ui
+com.bytedance.ad.videotool
+com.ss.android.lark
+com.baidu.hi
+com.hihonor.adreview
+com.yiqixie.kem
+com.iknow.client
+com.vivojsft.vmail
+cn.jb321.android.jbzs
+```
+
+用户消息中的 `com.iknow\.client` 按字面包名记录为 `com.iknow.client`，不包含反斜杠。

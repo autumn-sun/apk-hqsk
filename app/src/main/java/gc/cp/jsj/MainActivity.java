@@ -16,7 +16,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.Html;
 import android.text.method.LinkMovementMethod;
-import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -40,6 +39,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+
+import gc.cp.jsj.launch.SchemeLaunchHandler;
+import gc.cp.jsj.launch.LaunchSourceResolver;
+import gc.cp.jsj.logging.AppLog;
 
 public final class MainActivity extends Activity {
     private static final String HOST = "static.yuyongcompany.com";
@@ -92,10 +95,16 @@ public final class MainActivity extends Activity {
     private boolean clearHistoryOnFinish;
     private boolean pageFailed;
     private Bundle restoredWebState;
+    private AlertDialog consentDialog;
+    private String launchSourcePackage = "";
+    private final SchemeLaunchHandler schemeLaunchHandler = new SchemeLaunchHandler();
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        schemeLaunchHandler.handle(getIntent());
+        launchSourcePackage = state != null && state.containsKey("launch_source_package")
+                ? state.getString("launch_source_package", "") : LaunchSourceResolver.resolve(this, false);
         if (state != null) {
             restoredWebState = state.getBundle("web");
             selectedTab = Tab.valueOf(state.getString("tab", Tab.HOME.name()));
@@ -114,12 +123,37 @@ public final class MainActivity extends Activity {
         continueStartup();
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        launchSourcePackage = LaunchSourceResolver.resolve(this, true);
+        schemeLaunchHandler.handle(intent);
+        continueStartup();
+    }
+
     private void continueStartup() {
-        if (getPreferences(MODE_PRIVATE).getBoolean(CONSENT_VERSION, false)) {
+        boolean hasChannel = schemeLaunchHandler.hasChannel();
+        boolean accepted = getPreferences(MODE_PRIVATE).getBoolean(CONSENT_VERSION, false);
+        AppLog.d(AppLog.Category.CONSENT, "startup.gate", "hasChannel=" + hasChannel
+                + " savedConsent=" + accepted + " action=" + getIntent().getAction()
+                + " sourcePackage=" + launchSourcePackage
+                + " decision=" + (hasChannel || accepted ? "continue" : "show-consent"));
+        if (hasChannel || accepted) {
+            dismissConsentDialog();
+            confirmingRefusal = false;
+            AppServices.from(this).startup.start(schemeLaunchHandler.firstValues(), launchSourcePackage);
             startContent(restoredWebState);
             restoredWebState = null;
-        } else {
+        } else if (consentDialog == null || !consentDialog.isShowing()) {
             showConsent(confirmingRefusal);
+        }
+    }
+
+    private void dismissConsentDialog() {
+        if (consentDialog != null) {
+            consentDialog.dismiss();
+            consentDialog = null;
         }
     }
 
@@ -157,6 +191,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showConsent(boolean second) {
+        dismissConsentDialog();
         confirmingRefusal = second;
         String userLink = "<a href=\"" + AGREEMENT_URL + "UserAgreement.html\">"
                 + getString(R.string.user_agreement) + "</a>";
@@ -179,9 +214,10 @@ public final class MainActivity extends Activity {
                 })
                 .setPositiveButton(second ? R.string.consent_continue : R.string.consent_accept, (ignored, button) -> {
                     getPreferences(MODE_PRIVATE).edit().putBoolean(CONSENT_VERSION, true).apply();
-                    startContent(null);
+                    continueStartup();
                 })
                 .show();
+        consentDialog = dialog;
         TextView text = dialog.findViewById(android.R.id.message);
         if (text != null) {
             text.setMovementMethod(LinkMovementMethod.getInstance());
@@ -449,6 +485,7 @@ public final class MainActivity extends Activity {
             }
             hideLaunchScreen();
             String path = Uri.parse(url).getPath();
+            AppServices.from(MainActivity.this).tracker.setCurrentPage(path);
             if (!pageFailed && path != null && path.startsWith(BASE_PATH)) {
                 view.evaluateJavascript(compatibilityScript, null);
             }
@@ -458,7 +495,8 @@ public final class MainActivity extends Activity {
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame()) {
                 if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
-                    Log.d("RecipeWebView", "Page load error " + error.getErrorCode() + ": " + error.getDescription());
+                    AppLog.d(AppLog.Category.WEBVIEW, "page.load.error", "url=" + request.getUrl()
+                            + " code=" + error.getErrorCode() + " description=" + error.getDescription());
                 }
                 showError(getText(R.string.connection_tip));
             }
@@ -521,6 +559,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putString("launch_source_package", launchSourcePackage);
         state.putBoolean("confirming_refusal", confirmingRefusal);
         state.putString("tab", selectedTab.name());
         state.putString("page", currentUrl);
@@ -535,6 +574,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        dismissConsentDialog();
         screen.removeCallbacks(launchTimeout);
         if (webView != null) {
             webFrame.removeView(webView);

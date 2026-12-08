@@ -51,9 +51,9 @@ public final class ApiProtocolTest {
     }
 
     @Test
-    public void allEightContractsUseExpectedHostsMethodsAndCodecs() throws Exception {
-        String[] testPaths = {"agg/apiApp/adnConfig", "agg/apiAppTest/config", "agg/adPosTest/adInfoList", "api/log/adTracking"};
-        String[] prodPaths = {"agg/apiCompress/adnConfig", "agg/api/commonConfig", "agg/adPos/adList", "api/log/adCompressTracking"};
+    public void allTenContractsUseExpectedHostsMethodsAndCodecs() throws Exception {
+        String[] testPaths = {"agg/apiApp/adnConfig", "agg/apiAppTest/config", "agg/adPosTest/adInfoList", "api/log/adTracking", "api/log/eventTracking"};
+        String[] prodPaths = {"agg/apiCompress/adnConfig", "agg/api/commonConfig", "agg/adPos/adList", "api/log/adCompressTracking", "api/log/eventCompressTracking"};
         for (ApiEnvironment env : ApiEnvironment.values()) {
             int index = 0;
             for (ApiEndpoint endpoint : ApiEndpoint.values()) {
@@ -67,17 +67,19 @@ public final class ApiProtocolTest {
                 transport.response = new HttpTransport.Response(200,
                         new JSONObject().put("code", 0).put("data", responseData).toString());
                 JSONObject parameters = new JSONObject().put("appId", 6007).put("q", "简食记 &=😀");
-                Object input = endpoint == ApiEndpoint.AD_TRACKING ? new JSONArray().put(parameters) : parameters;
+                Object input = endpoint == ApiEndpoint.AD_TRACKING || endpoint == ApiEndpoint.EVENT_TRACKING
+                        ? new JSONArray().put(parameters) : parameters;
                 Object result;
                 AggApi agg = new AggApi(client);
                 switch (endpoint) {
                     case ADN_CONFIG: result = agg.getAdnConfig(parameters).get(); break;
                     case COMMON_CONFIG: result = agg.getconfig(parameters).get(); break;
                     case AD_INFO_LIST: result = agg.getadInfoList(parameters).get(); break;
+                    case EVENT_TRACKING: result = new EventTrackingApi(client).reqEventTracking((JSONArray) input).get(); break;
                     default: result = new EventTrackingApi(client).reqAdTracking((JSONArray) input).get();
                 }
                 assertEquals("响应中文😀", ((JSONObject) result).getString("message"));
-                String host = index == 3 ? env.trackingHost : env.aggHost;
+                String host = index >= 3 ? env.trackingHost : env.aggHost;
                 String path = env == ApiEnvironment.TEST ? testPaths[index] : prodPaths[index];
                 assertEquals(host + path, transport.url.split("\\?")[0]);
                 assertEquals(env == ApiEnvironment.TEST && index < 2 ? "GET" : "POST", transport.method);
@@ -99,6 +101,41 @@ public final class ApiProtocolTest {
                 }
                 index++;
             }
+        }
+    }
+
+    @Test
+    public void trackingAcceptsPlainOkInBothEnvironmentsAndStillRejectsRealErrors() throws Exception {
+        for (ApiEnvironment env : ApiEnvironment.values()) {
+            for (ApiEndpoint endpoint : new ApiEndpoint[]{ApiEndpoint.EVENT_TRACKING, ApiEndpoint.AD_TRACKING}) {
+                FakeTransport transport = new FakeTransport();
+                ApiClient client = client(env, readyDevice("id"), transport);
+                JSONArray events = new JSONArray().put(new JSONObject().put("event", "test-event"));
+                for (String acknowledgement : new String[]{"ok", " \nok\r\n"}) {
+                    transport.response = new HttpTransport.Response(200, acknowledgement);
+                    assertEquals("ok", client.request(endpoint, events).get());
+                }
+                transport.response = new HttpTransport.Response(503, "ok");
+                assertFailure(ApiException.Kind.HTTP, client.request(endpoint, events));
+                transport.response = new HttpTransport.Response(200, "{\"code\":42,\"msg\":\"拒绝上报\"}");
+                assertFailure(ApiException.Kind.BUSINESS, client.request(endpoint, events));
+                transport.response = new HttpTransport.Response(200, "{\"status\":false,\"message\":\"拒绝上报\"}");
+                assertFailure(ApiException.Kind.BUSINESS, client.request(endpoint, events));
+                for (String invalid : new String[]{"failed", "", "{broken"}) {
+                    transport.response = new HttpTransport.Response(200, invalid);
+                    assertFailure(ApiException.Kind.PROTOCOL, client.request(endpoint, events));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void plainOkCannotBeAcceptedAsConfigurationData() throws Exception {
+        for (ApiEnvironment env : ApiEnvironment.values()) {
+            FakeTransport transport = new FakeTransport();
+            transport.response = new HttpTransport.Response(200, "ok");
+            assertFailure(ApiException.Kind.PROTOCOL, client(env, readyDevice("id"), transport)
+                    .request(ApiEndpoint.COMMON_CONFIG, new JSONObject()));
         }
     }
 

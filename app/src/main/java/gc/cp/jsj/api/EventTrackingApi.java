@@ -13,4 +13,8 @@ public final class EventTrackingApi {
     public CompletableFuture<Object> reqAdTracking(JSONArray events) {
         return client.request(ApiEndpoint.AD_TRACKING, events);
     }
+
+    public CompletableFuture<Object> reqEventTracking(JSONArray events) {
+        return client.request(ApiEndpoint.EVENT_TRACKING, events);
+    }
 }

@@ -90,7 +90,8 @@ public final class ApiClient {
                         "HTTP " + response.status);
             }
             BodyEncoding responseEncoding = endpoint.responseEncoding(environment);
-            Object payload = parser.unwrap(response.body, responseEncoding != BodyEncoding.PLAIN);
+            Object payload = parser.unwrap(response.body, responseEncoding != BodyEncoding.PLAIN,
+                    endpoint.acceptsPlainOk());
             if (responseEncoding == BodyEncoding.PLAIN) {
                 diagnostics.onResult(endpoint, payload);
                 return payload;

@@ -10,6 +10,12 @@ public final class ApiResponseParser {
     }
 
     public Object unwrap(String body, boolean allowRawEncoded) throws ApiException {
+        return unwrap(body, allowRawEncoded, false);
+    }
+
+    public Object unwrap(String body, boolean allowRawEncoded, boolean allowPlainOk) throws ApiException {
+        // Only explicitly opted-in collectors accept this response; other endpoints retain strict parsing.
+        if (allowPlainOk && body != null && "ok".equals(body.trim())) return "ok";
         Object parsed;
         try {
             parsed = Json.parse(body);

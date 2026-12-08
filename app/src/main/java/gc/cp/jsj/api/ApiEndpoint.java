@@ -8,7 +8,8 @@ public enum ApiEndpoint {
     ADN_CONFIG("agg/apiApp/adnConfig", "GET", "agg/apiCompress/adnConfig", BodyEncoding.GZIP_CUSTOM, BodyEncoding.GZIP_CUSTOM, false),
     COMMON_CONFIG("agg/apiAppTest/config", "GET", "agg/api/commonConfig", BodyEncoding.AES, BodyEncoding.AES, false),
     AD_INFO_LIST("agg/adPosTest/adInfoList", "POST", "agg/adPos/adList", BodyEncoding.AES, BodyEncoding.AES, false),
-    AD_TRACKING("api/log/adTracking", "POST", "api/log/adCompressTracking", BodyEncoding.GZIP_CUSTOM, BodyEncoding.PLAIN, true);
+    AD_TRACKING("api/log/adTracking", "POST", "api/log/adCompressTracking", BodyEncoding.GZIP_CUSTOM, BodyEncoding.PLAIN, true),
+    EVENT_TRACKING("api/log/eventTracking", "POST", "api/log/eventCompressTracking", BodyEncoding.GZIP_CUSTOM, BodyEncoding.PLAIN, true);
 
     private final String testPath;
     private final String testMethod;
@@ -43,4 +44,7 @@ public enum ApiEndpoint {
     public BodyEncoding responseEncoding(ApiEnvironment env) {
         return env == ApiEnvironment.TEST ? BodyEncoding.PLAIN : prodResponse;
     }
+
+    /** Tracking collectors can acknowledge a batch with the literal text "ok". */
+    public boolean acceptsPlainOk() { return tracking; }
 }

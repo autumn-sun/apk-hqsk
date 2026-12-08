@@ -7,6 +7,8 @@ import java.util.concurrent.Executors;
 
 import gc.cp.jsj.api.AggApi;
 import gc.cp.jsj.api.EventTrackingApi;
+import gc.cp.jsj.attribution.AttributionRepository;
+import gc.cp.jsj.attribution.SharedPreferencesAttributionStore;
 import gc.cp.jsj.cache.AdnConfigRepository;
 import gc.cp.jsj.config.ApiEnvironment;
 import gc.cp.jsj.crypto.AesCodec;
@@ -19,6 +21,15 @@ import gc.cp.jsj.network.LogcatApiDiagnostics;
 import gc.cp.jsj.network.RequestHeaders;
 import gc.cp.jsj.network.UrlConnectionTransport;
 import gc.cp.jsj.startup.StartupConfigLoader;
+import gc.cp.jsj.startup.StartupCoordinator;
+import gc.cp.jsj.risk.AndroidRiskChecks;
+import gc.cp.jsj.risk.LogcatRiskDiagnostics;
+import gc.cp.jsj.risk.RiskController;
+import gc.cp.jsj.risk.RiskDiagnostics;
+import gc.cp.jsj.risk.RiskEngine;
+import gc.cp.jsj.risk.RiskPolicy;
+import gc.cp.jsj.tracking.AndroidTrackingIdentity;
+import gc.cp.jsj.tracking.EventTracker;
 
 /** Composition root: feature classes depend on their own interfaces, not on MainActivity. */
 public final class AppServices {
@@ -28,6 +39,10 @@ public final class AppServices {
     public final EventTrackingApi eventTrackingApi;
     public final AdnConfigRepository adnConfigRepository;
     public final StartupConfigLoader startupConfig;
+    public final StartupCoordinator startup;
+    public final EventTracker tracker;
+    public final RiskController risk;
+    public final AttributionRepository attribution;
 
     AppServices(Context context) {
         ApiClient client = new ApiClient(environment, device,
@@ -39,6 +54,15 @@ public final class AppServices {
         aggApi = new AggApi(client);
         eventTrackingApi = new EventTrackingApi(client);
         startupConfig = new StartupConfigLoader(device, aggApi, BuildConfig.BUSINESS_APP_ID);
+        tracker = new EventTracker(device, eventTrackingApi, AndroidTrackingIdentity.create(device));
+        attribution = new AttributionRepository(new SharedPreferencesAttributionStore(
+                context.getSharedPreferences("attribution_cache", Context.MODE_PRIVATE),
+                environment, BuildConfig.BUSINESS_APP_ID));
+        risk = new RiskController(startupConfig, tracker,
+                new RiskEngine(new AndroidRiskChecks(context), RiskPolicy.defaults()),
+                attribution,
+                Executors.newSingleThreadExecutor(), BuildConfig.DEBUG ? new LogcatRiskDiagnostics() : RiskDiagnostics.NONE);
+        startup = new StartupCoordinator(context, device, risk);
         adnConfigRepository = new AdnConfigRepository(context.getSharedPreferences("api_cache", Context.MODE_PRIVATE),
                 aggApi, environment, BuildConfig.BUSINESS_APP_ID, device.brand);
     }
