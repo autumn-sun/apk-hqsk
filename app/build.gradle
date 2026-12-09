@@ -2,6 +2,24 @@ plugins {
     id 'com.android.application'
 }
 
+// Keep this package ID and its release signing selection together when changing apps.
+def appPackage = 'gc.cp.jsj'
+def signingPropertiesFile = rootProject.file('keystore.properties')
+if (!signingPropertiesFile.isFile()) {
+    throw new GradleException('Missing local keystore.properties; see keystore.properties.example.')
+}
+def signingProperties = new Properties()
+signingPropertiesFile.withReader('UTF-8') {
+    signingProperties.load(it)
+}
+def signingValue = { String field ->
+    def value = signingProperties.getProperty("${appPackage}.${field}")
+    if (value == null || value.isEmpty()) {
+        throw new GradleException("Missing local signing property: ${appPackage}.${field}")
+    }
+    value
+}
+
 dependencies {
     implementation 'com.github.gzu-liyujiang:Android_CN_OAID:4.2.17'
     testImplementation 'junit:junit:4.13.2'
@@ -31,11 +49,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = 'gc.cp.jsj'
+        applicationId = appPackage
         minSdk = 28
         targetSdk = 36
         versionCode = 10010
-        versionName = '1.00.07'
+        versionName = '1.00.10'
         buildConfigField 'int', 'BUSINESS_APP_ID', '6007'
     }
 
@@ -48,6 +66,21 @@ android {
         prod {
             dimension 'environment'
             buildConfigField 'String', 'API_ENVIRONMENT', '"production"'
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile = rootProject.file(signingValue('storeFile'))
+            storePassword = signingValue('storePassword')
+            keyAlias = signingValue('keyAlias')
+            keyPassword = signingValue('keyPassword')
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.release
         }
     }
 

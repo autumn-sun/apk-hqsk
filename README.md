@@ -2,7 +2,7 @@
 
 原生 Java Android 工程，包名 `gc.cp.jsj`。首页、分类、健康和「我的」均为原生页面，搜索、详情、收藏、浏览历史及购物清单也在本地运行；仅协议页面使用 WebView。普通入口在用户同意隐私协议后，才开始获取荣耀 OAID，随后请求 getconfig、初始化事件埋点、执行风控并上报；原生内容并行初始化；已保存同意记录时直接继续。Scheme 入口参数包含 `channel` 时，跳过隐私弹窗并直接执行上述流程。首次拒绝会显示二次确认，再次拒绝会退出应用。
 
-Android 显示版本为 `1.00.07`，在原生「我的」页面展示。内部版本号为 `10010`。
+Android 显示版本为 `1.00.10`，在原生「我的」页面展示。内部版本号为 `10010`。
 
 ## Scheme 链接入口
 
@@ -58,6 +58,12 @@ adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.
 
 ## 在 Android Studio 打包
 
+根目录的 `keystore.properties` 保存本机签名信息，并已被 Git 忽略。首次配置可复制 `keystore.properties.example`，填入密钥库密码和私钥密码，再进行 Gradle 同步。
+
+`app/build.gradle` 使用 `appPackage` 同时设置包名和选择对应的签名配置。当前 `gc.cp.jsj` 的 Release 使用 `sign/jsj.keystore`，别名为 `__uni__8af033f`；Debug 保持默认调试签名。通过 Gradle 的 `:app:assembleProdRelease` 任务可生成签名正式包；签名配置缺失会直接提示错误。本地配置可以同时保存多个包名的签名信息，密码不要填写到 Gradle 或示例文件中。
+
+`prodDebug` 使用生产接口和默认调试签名，保留 Debug 日志；`prodRelease` 使用生产接口和上述正式签名。`devRelease` 继续禁用。
+
 1. 解压项目，在 Android Studio 选择 **Open**，打开含有 `settings.gradle` 的目录。
 2. 使用 Android Studio 自带的 Gradle JDK（JDK 17–25 均可），在 SDK Manager 安装 Android 17（API 37）平台和 Android SDK Build-Tools 36.0.0。
 3. 等待 Gradle 同步后，选中 `app` 运行配置即可在模拟器或设备上运行。在“构建变体 / Build Variants”选择 `devDebug`（测试后台）或 `prodDebug`（正式后台），再点击运行。命令和产物路径见下表。
@@ -75,9 +81,9 @@ adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.
 | --- | --- | --- | --- |
 | devDebug | 测试，业务体明文 | `./gradlew :app:assembleDevDebug` | `app/build/outputs/apk/dev/debug/app-dev-debug.apk` |
 | prodDebug | 正式，使用正式编解码协议 | `./gradlew :app:assembleProdDebug` | `app/build/outputs/apk/prod/debug/app-prod-debug.apk` |
-| prodRelease | 正式，Release | `./gradlew :app:assembleProdRelease` | `app/build/outputs/apk/prod/release/app-prod-release-unsigned.apk` |
+| prodRelease | 正式，Release | `./gradlew :app:assembleProdRelease` | `app/build/outputs/apk/prod/release/app-prod-release.apk` |
 
-当前未配置发布签名，Release 产物需要签名后才能安装或分发。Android Gradle 保留了以 test 开头的 flavor 名称，因此测试 flavor 命名为 dev；devRelease 已禁用。两个 Debug 变体沿用相同包名和调试签名，安装时互相覆盖；环境缓存通过独立 key 隔离。
+prodRelease 已通过本地配置绑定正式签名，生成的 APK 无需再次手动签名。Android Gradle 保留了以 test 开头的 flavor 名称，因此测试 flavor 命名为 dev；devRelease 已禁用。两个 Debug 变体沿用相同包名和调试签名，安装时互相覆盖；环境缓存通过独立 key 隔离。
 
 环境在编译期固定，不从 storage 或运行时开关单独替换域名。`ApiEnvironment` 与 `ApiEndpoint` 一起决定域名、方法、路径、请求处理和响应处理；`prodDebug` 与 `prodRelease` 的协议相同，不能依据 `BuildConfig.DEBUG` 选择是否加密。
 
