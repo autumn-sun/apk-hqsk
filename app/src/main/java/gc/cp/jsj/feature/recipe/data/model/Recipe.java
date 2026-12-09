@@ -1,13 +1,14 @@
 package gc.cp.jsj.feature.recipe.data.model;
 
 import gc.cp.jsj.feature.recipe.common.util.ImmutableLists;
+import gc.cp.jsj.feature.recipe.data.remote.RecipeImageUrls;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Immutable local recipe. Remote image fields are never used by the native feature. */
+/** Immutable local recipe text, with image URLs matching the original web pages. */
 public final class Recipe {
     public record Ingredient(String name, String amount) {}
     public record Step(String instruction, String image) {}
@@ -24,7 +25,7 @@ public final class Recipe {
         prepTime = json.optString("prepTime");
         cookTime = json.optString("cookTime");
         servings = json.optString("servings");
-        image = "recipe/images/" + id + ".webp";
+        image = RecipeImageUrls.resolve("images/" + id + ".webp");
         tags = strings(json.optJSONArray("tag"));
         efficacy = strings(json.optJSONArray("efficacy"));
         nutrition = strings(json.optJSONArray("nutrition"));
@@ -46,7 +47,7 @@ public final class Recipe {
             if (item == null) continue;
             String path = item.optString("image");
             String expected = "images/" + id + "-step" + (i + 1) + ".webp";
-            instructions.add(new Step(item.optString("instruction"), expected.equals(path) ? "recipe/" + path : ""));
+            instructions.add(new Step(item.optString("instruction"), expected.equals(path) ? RecipeImageUrls.resolve(path) : ""));
         }
         steps = ImmutableLists.copyOf(instructions);
     }

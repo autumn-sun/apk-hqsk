@@ -24,7 +24,7 @@ public final class HealthScreen extends RecipeScreen {
     private final Button[] sectionButtons = new Button[3];
     private int selected, waterMask;
     private String waterDate;
-    public HealthScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state) {
+    public HealthScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state) {
         super(context, data, navigator, images, state); addView(ui.hero(R.string.recipe_health_title, R.string.recipe_health_subtitle));
         LinearLayout content = ui.column(); ui.padded(content);
         LinearLayout tabs = ui.row(); tabs.setBackgroundResource(R.drawable.recipe_card); tabs.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4)); content.addView(tabs);

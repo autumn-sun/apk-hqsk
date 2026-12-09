@@ -2,6 +2,7 @@ package gc.cp.jsj.feature.recipe;
 
 import gc.cp.jsj.feature.recipe.data.repository.RecipeCatalog;
 import gc.cp.jsj.feature.recipe.data.model.Recipe;
+import gc.cp.jsj.feature.recipe.data.remote.RecipeImageUrls;
 import org.json.JSONObject;
 import org.junit.Test;
 import java.nio.file.*;
@@ -12,20 +13,17 @@ public final class RecipeCatalogTest {
     private final Path assets = Paths.get("src/main/assets");
     private RecipeCatalog catalog() throws Exception { return new RecipeCatalog(Files.readString(assets.resolve("recipe/data.json"))); }
 
-    @Test public void allRecipesAndEveryReferencedImageAreBundledAndOffline() throws Exception {
+    @Test public void recipeTextStaysLocalButEveryImageUsesTheOriginalHttpsOrigin() throws Exception {
         String json = Files.readString(assets.resolve("recipe/data.json")); assertFalse(json.contains("https://")); assertFalse(json.contains("http://"));
         RecipeCatalog catalog = catalog(); assertEquals(99, catalog.all().size()); int stepImages = 0;
         for (Recipe recipe : catalog.all()) {
             assertFalse(recipe.title.isEmpty()); assertFalse(recipe.ingredients.isEmpty()); assertFalse(recipe.steps.isEmpty());
-            verifyWebp(recipe.image);
-            for (Recipe.Step step : recipe.steps) { if (!step.image().isEmpty()) { verifyWebp(step.image()); stepImages++; } }
+            assertEquals(RecipeImageUrls.BASE_URL + "images/" + recipe.id + ".webp", recipe.image);
+            assertTrue(RecipeImageUrls.allowed(recipe.image));
+            for (Recipe.Step step : recipe.steps) { if (!step.image().isEmpty()) { assertTrue(RecipeImageUrls.allowed(step.image())); stepImages++; } }
         }
         assertEquals(595, stepImages);
-    }
-    private void verifyWebp(String image) throws Exception {
-        byte[] bytes = Files.readAllBytes(assets.resolve(image)); assertTrue(image, bytes.length > 12);
-        assertEquals("RIFF", new String(bytes, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
-        assertEquals("WEBP", new String(bytes, 8, 4, java.nio.charset.StandardCharsets.US_ASCII));
+        assertFalse("Images must not be bundled", Files.exists(assets.resolve("recipe/images")));
     }
     @Test public void searchFindsIngredientsAndHandlesEmptyInput() throws Exception {
         RecipeCatalog catalog = catalog(); assertTrue(catalog.search("  意大利面  ").stream().anyMatch(recipe -> recipe.id.equals("pasta")));
@@ -44,14 +42,21 @@ public final class RecipeCatalogTest {
         RecipeCatalog catalog = catalog(); var recipes = catalog.byIds(Arrays.asList("ramen", "missing", "pasta"));
         assertEquals("ramen", recipes.get(0).id); assertEquals("pasta", recipes.get(1).id); assertEquals(2, recipes.size());
     }
-    @Test public void modelsCannotLeakRemoteImagesOrMutableLists() throws Exception {
+    @Test public void modelsCannotLoadUnrelatedImageOriginsOrExposeMutableLists() throws Exception {
         Recipe recipe = new Recipe(new JSONObject("{\"id\":\"demo\",\"image\":\"https://remote/pic\",\"target\":[\"A\"],\"Target\":[\"B\",\"A\"],\"steps\":[{\"instruction\":\"Test\",\"image\":\"https://remote/pic\"}]}"));
-        assertEquals(Arrays.asList("A", "B"), recipe.target); assertEquals("recipe/images/demo.webp", recipe.image); assertEquals("", recipe.steps.get(0).image());
+        assertEquals(Arrays.asList("A", "B"), recipe.target); assertEquals(RecipeImageUrls.BASE_URL + "images/demo.webp", recipe.image); assertEquals("", recipe.steps.get(0).image());
         assertThrows(UnsupportedOperationException.class, () -> recipe.target.add("C"));
         assertThrows(UnsupportedOperationException.class, () -> catalog().all().clear());
     }
     @Test public void invalidIdsAndDuplicatesCannotCreateAmbiguousAssetPaths() {
         assertThrows(IllegalArgumentException.class, () -> new Recipe(new JSONObject("{\"id\":\"../x\"}")));
         assertThrows(IllegalArgumentException.class, () -> new RecipeCatalog("{\"recipes\":[{\"id\":\"x\"},{\"id\":\"x\"}]}"));
+    }
+    @Test public void imageUrlsRejectTraversalHttpAndUnrelatedOrigins() {
+        assertEquals("", RecipeImageUrls.resolve("images/../secret.webp"));
+        assertEquals("", RecipeImageUrls.resolve("images/x.webp?redirect=1"));
+        assertFalse(RecipeImageUrls.allowed("http://static.yuyongcompany.com/app/recipe/app-common-v10001/images/x.webp"));
+        assertFalse(RecipeImageUrls.allowed("https://other.example/images/x.webp"));
+        assertFalse(RecipeImageUrls.allowed(RecipeImageUrls.BASE_URL + "images/%2e%2e/secret.webp"));
     }
 }

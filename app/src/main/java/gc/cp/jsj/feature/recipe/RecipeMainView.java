@@ -26,7 +26,7 @@ public final class RecipeMainView extends FrameLayout implements RecipeNavigator
     private static final int[] TITLES = {R.string.home, R.string.categories, R.string.health, R.string.profile};
     private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_categories, R.drawable.ic_health, R.drawable.ic_profile};
     private final RecipeRepository data;
-    private final LocalImageLoader images;
+    private final RecipeImageLoader images;
     private final RecipeUi ui;
     private final Runnable ready;
     private final java.util.function.Consumer<String> pageChanged;
@@ -45,11 +45,15 @@ public final class RecipeMainView extends FrameLayout implements RecipeNavigator
     private final android.graphics.Paint insetPaint = new android.graphics.Paint();
 
     public RecipeMainView(Context context, Bundle restored, Runnable ready, java.util.function.Consumer<String> pageChanged) {
+        this(context, restored, ready, pageChanged, new RecipeImageLoader(context));
+    }
+    RecipeMainView(Context context, Bundle restored, Runnable ready, java.util.function.Consumer<String> pageChanged,
+                   RecipeImageLoader imageLoader) {
         super(context); ui = new RecipeUi(context); this.ready = ready; this.pageChanged = pageChanged; pendingState = restored;
         setBackgroundColor(0xffffffff);
         tabStates = restored != null && restored.getBundle("tabs") != null ? new Bundle(restored.getBundle("tabs")) : new Bundle();
         selectedTab = restored == null ? 0 : Math.max(0, Math.min(3, restored.getInt("selected_tab")));
-        data = new RecipeRepository(context); images = new LocalImageLoader(context.getAssets());
+        data = new RecipeRepository(context); images = imageLoader;
         LayoutInflater.from(context).inflate(R.layout.recipe_main, this, true);
         content = findViewById(R.id.recipe_content); tabs = findViewById(R.id.recipe_tabs);
         tabDivider = findViewById(R.id.recipe_tab_divider); createTabs(); load();

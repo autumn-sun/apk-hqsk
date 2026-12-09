@@ -8,7 +8,7 @@ import gc.cp.jsj.feature.recipe.navigation.RecipeNavigator;
 
 public final class AgreementScreen extends RecipeScreen {
     private final AgreementView viewer;
-    public AgreementScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state, boolean privacy) {
+    public AgreementScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state, boolean privacy) {
         super(context, data, navigator, images, state);
         viewer = new AgreementView(context, privacy, this.state.getBundle("web"), navigator::back); addView(viewer, new LayoutParams(-1, -1));
     }

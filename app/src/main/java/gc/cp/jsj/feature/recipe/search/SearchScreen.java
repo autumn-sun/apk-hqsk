@@ -14,7 +14,7 @@ public final class SearchScreen extends RecipeListScreen {
     private final LinearLayout recent;
     private final TextView count, noResults;
     private String query;
-    public SearchScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state, String initialQuery) {
+    public SearchScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state, String initialQuery) {
         super(context, data, navigator, images, state); header(R.string.recipe_search, true);
         query = this.state.getString("query", initialQuery);
         LinearLayout searchArea = ui.column(); searchArea.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));

@@ -8,7 +8,7 @@ import gc.cp.jsj.feature.recipe.data.repository.RecipeRepository;
 import gc.cp.jsj.feature.recipe.navigation.RecipeNavigator;
 
 public final class CollectionScreen extends RecipeListScreen {
-    public CollectionScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state) {
+    public CollectionScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state) {
         super(context, data, navigator, images, state);
         android.widget.FrameLayout toolbar = header(R.string.recipe_collection, true);
         ui.toolbarAction(toolbar, R.drawable.ic_recipe_delete, R.string.recipe_clear,

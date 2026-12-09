@@ -11,10 +11,10 @@ import java.util.function.Consumer;
 /** Two cards per recycled ListView row. Each card owns its own click target. */
 public final class RecipeGridAdapter extends BaseAdapter {
     private final RecipeUi ui;
-    private final LocalImageLoader images;
+    private final RecipeImageLoader images;
     private final Consumer<Recipe> click;
     private List<Recipe> recipes = Collections.emptyList();
-    public RecipeGridAdapter(Context context, LocalImageLoader images, Consumer<Recipe> click) {
+    public RecipeGridAdapter(Context context, RecipeImageLoader images, Consumer<Recipe> click) {
         ui = new RecipeUi(context); this.images = images; this.click = click;
     }
     public void submit(List<Recipe> data) { recipes = new ArrayList<>(data); notifyDataSetChanged(); }

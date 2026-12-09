@@ -12,7 +12,7 @@ public final class HomeScreen extends RecipeListScreen {
     private String selected;
     private final LinearLayout filters;
     private final java.util.Map<String, TextView> tagViews = new java.util.LinkedHashMap<>();
-    public HomeScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state) {
+    public HomeScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state) {
         super(context, data, navigator, images, state);
         selected = this.state.getString("tag", "");
         LinearLayout hero = ui.hero(R.string.app_name, R.string.recipe_subtitle);

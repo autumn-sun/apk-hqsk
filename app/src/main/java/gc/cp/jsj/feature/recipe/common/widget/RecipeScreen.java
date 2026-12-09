@@ -12,10 +12,10 @@ public abstract class RecipeScreen extends LinearLayout {
     protected final RecipeUi ui;
     protected final RecipeRepository data;
     protected final RecipeNavigator navigator;
-    protected final LocalImageLoader images;
+    protected final RecipeImageLoader images;
     protected final Bundle state;
     public RecipeScreen(Context context, RecipeRepository data, RecipeNavigator navigator,
-                        LocalImageLoader images, Bundle state) {
+                        RecipeImageLoader images, Bundle state) {
         super(context); this.data = data; this.navigator = navigator; this.images = images;
         this.state = state == null ? new Bundle() : state; ui = new RecipeUi(context); setOrientation(VERTICAL);
     }

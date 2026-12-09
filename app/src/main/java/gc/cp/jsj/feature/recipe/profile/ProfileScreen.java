@@ -13,7 +13,7 @@ import gc.cp.jsj.feature.recipe.navigation.*;
 
 public final class ProfileScreen extends RecipeScreen {
     private final ScrollView scroll;
-    public ProfileScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state) {
+    public ProfileScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state) {
         super(context, data, navigator, images, state);
         LinearLayout content = ui.column(), brand = ui.column(); brand.setGravity(Gravity.CENTER);
         brand.setBackground(ui.gradient()); brand.setPadding(ui.dp(20), ui.dp(30), ui.dp(20), ui.dp(32));

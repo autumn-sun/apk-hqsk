@@ -15,7 +15,7 @@ public final class DetailScreen extends RecipeScreen {
     private ScrollView scroll;
     private final ArrayList<CheckBox> ingredientChecks = new ArrayList<>();
     private int section;
-    public DetailScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state, String id) {
+    public DetailScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state, String id) {
         super(context, data, navigator, images, state); header(R.string.recipe_detail_title, true);
         Recipe recipe = data.catalog.find(id);
         if (recipe == null) { addView(ui.text(R.string.recipe_no_results, 16, false)); return; }

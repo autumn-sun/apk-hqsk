@@ -21,7 +21,7 @@ public final class CategoryScreen extends RecipeListScreen {
     private final TextView title, count, toggle;
     private int selectedGroup;
 
-    public CategoryScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state) {
+    public CategoryScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state) {
         super(context, data, navigator, images, state);
         selectedGroup = Math.max(0, Math.min(TITLES.length - 1, this.state.getInt("selected_group")));
         boolean[] saved = this.state.getBooleanArray("expanded_groups");

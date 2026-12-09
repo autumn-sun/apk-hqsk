@@ -20,7 +20,8 @@ public final class AppLog {
         ATTRIBUTION("归因/缓存"),
         RISK("风控/流程"),
         WEBVIEW("网页/加载"),
-        RECIPE("菜谱/本地");
+        RECIPE("菜谱/本地"),
+        RECIPE_IMAGE("菜谱/图片");
 
         final String label;
         Category(String label) { this.label = label; }

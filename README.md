@@ -39,12 +39,13 @@ adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.
 业务集中于 `feature/recipe/`，再按 `home`、`category`、`search`、`detail`、`health`、`profile`、`collection`、`history`、`shopping` 和 `agreement` 分包。`RecipeMainView` 管理四个 Tab、返回栈和页面状态；Tab 只在一级页面显示，二级页面隐藏 Tab 并使用独立返回栏，`MainActivity` 负责启动与隐私流程。`navigation/` 提供页面路由，`common/widget/` 提供通用控件与资源图片加载。
 
 - `data/model/`：不可变菜谱、食材、步骤及本地用户状态。
-- `data/repository/`：本地菜谱搜索、四类标签筛选及存储协调；静态数据与图片不包含远程回退。
+- `data/repository/`：本地菜谱搜索、四类标签筛选及存储协调；菜谱文字保留本地快照。
 - `data/local/`：应用私有 SQLite 数据库保存收藏、足迹、搜索历史和购物清单；SharedPreferences 保存 BMI 输入及当日饮水记录。无需存储权限。
-- `assets/recipe/data.json` 与 `assets/recipe/images/`：离线数据与全部图片；步骤图片只引用包内资源。数据来自应用原有的 `https://static.yuyongcompany.com/app/recipe/app-common-v10001/`，作为随包固定快照保存，运行时不再下载或更新。
+- `assets/recipe/data.json`：99 道菜谱的本地文字快照，保留原有搜索、筛选、食材和步骤。图片相对路径通过 `data/remote/RecipeImageUrls` 映射到原网页的 `https://static.yuyongcompany.com/app/recipe/app-common-v10001/images/`，99 张封面和 595 张步骤图片均通过 HTTPS 按需加载，不再随包携带图片文件。
+- `data/remote/RecipeImageStore`：负责图片下载和应用私有缓存目录中的 64 MiB 磁盘缓存，限制超时、图片大小和跳转目标，按最近访问清理；无需存储权限。与业务 API 客户端分离，不附加 OAID、鉴权串等业务请求头。
 - `res/layout/recipe_*.xml` 与 `res/values/recipe.xml`：原生布局、文案和配色。参照原网页的橙色渐变头部、双列菜谱图片卡片及「我的」菜单；分类按标签／功效／营养／人群切换，每次只显示一组，默认预览 8 个标签，可展开／收起，各组展开状态分别保存；`RecipeSearchBar` 提供搜索图标、输入框与提交操作，`FlowLayout` 管理标签换行及间距。
 
-所有数据库读写在同一后台队列按顺序执行，保存时只在主线程复制状态，JSON 编码与写库在后台完成，避免页面重建时读到前一页面尚未保存的旧值。图片在后台按尺寸解码并使用 8 MB 缓存；同一图片的在途请求合并，复用行中失效的排队请求跳过，步骤图片只在滚入可视区域后加载。四个一级 Tab 首次访问时创建，随后复用同一页面，退出时统一释放；健康工具面板和详情步骤按需创建。列表复用行视图；导航保存筛选、分组展开状态、搜索草稿、滚动位置及详情中的食材勾选状态。饮水记录按完整年月日归零，不申请通知权限，也不安排后台提醒。
+所有数据库读写在同一后台队列按顺序执行，保存时只在主线程复制状态，JSON 编码与写库在后台完成，避免页面重建时读到前一页面尚未保存的旧值。图片由 `common/widget/RecipeImageLoader` 在两个后台线程中按需下载、按尺寸解码，并使用 8 MiB 内存缓存；同一图片的在途请求合并，复用行中失效的排队请求跳过，步骤图片只在滚入可视区域后加载。四个一级 Tab 首次访问时创建，随后复用同一页面，退出时统一释放；健康工具面板和详情步骤按需创建。列表复用行视图；导航保存筛选、分组展开状态、搜索草稿、滚动位置及详情中的食材勾选状态。饮水记录按完整年月日归零，不申请通知权限，也不安排后台提醒。
 
 协议链接统一由 `agreement/AgreementLinks` 生成，隐私弹窗内也通过非导出的 `AgreementActivity` 阅读。浏览协议本身不会启动 OAID 或业务请求。原生页面路径以 `/recipe/` 开头传给现有 Tracker，通用埋点入口和风险上报协议保持不变。
 
@@ -68,14 +69,14 @@ adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.
 2. 使用 Android Studio 自带的 Gradle JDK（JDK 17–25 均可），在 SDK Manager 安装 Android 17（API 37）平台和 Android SDK Build-Tools 36.0.0。
 3. 等待 Gradle 同步后，选中 `app` 运行配置即可在模拟器或设备上运行。在“构建变体 / Build Variants”选择 `devDebug`（测试后台）或 `prodDebug`（正式后台），再点击运行。命令和产物路径见下表。
 
-最低支持 Android 9。99 道菜谱、99 张封面和 595 张步骤图随包提供，内容功能无需联网。图片统一为 WebP，资源约 61 MB。协议文档仍需要联网；OAID、启动配置、风控与埋点仍按原有启动流程运行。项目不依赖 DCloud SDK，也不需要 AppKey。旧网页的 localStorage 数据不会自动迁移到新的原生数据库。
+最低支持 Android 9。菜谱文字、搜索、收藏、足迹及购物清单仍在本地运行；图片需要联网，已缓存图片可复用，未缓存或加载失败时保留占位图。移除的 694 张包内 WebP 共约 58.19 MiB。协议文档仍需要联网；OAID、启动配置、风控与埋点仍按原有启动流程运行。项目不依赖 DCloud SDK，也不需要 AppKey。旧网页的 localStorage 数据不会自动迁移到新的原生数据库。
 
 如果设备已安装包名同为 `gc.cp.jsj`、签名不同的旧测试 APK，Android 要求先卸载旧测试包才能安装本版。卸载会清除旧测试包的本地数据。
 
 
 ## API 模块与环境配置
 
-业务 appid 统一为 `BuildConfig.BUSINESS_APP_ID = 6007`，Android 包名仍是 `gc.cp.jsj`。原生内容模块不发起菜谱接口请求。
+业务 appid 统一为 `BuildConfig.BUSINESS_APP_ID = 6007`，Android 包名仍是 `gc.cp.jsj`。原生内容模块不发起菜谱文字接口请求，仅通过 HTTPS 获取静态图片。
 
 | 构建变体 | 环境 | 命令 | APK 路径 |
 | --- | --- | --- | --- |
@@ -231,7 +232,7 @@ JSONObject base = services.tracker.initBaseParam();
 
 来源包名由 `launch/LaunchSourceResolver` 尝试获取：Android 15+ 优先使用 ComponentCaller；首次启动在 Android 14+ 再尝试 getLaunchedFromPackage，然后尝试 getCallingPackage，最后从 android-app 格式的 getReferrer 取包名。getLaunchedFromPackage 也需要满足调用方身份共享等系统条件，并不保证返回值。再次拉起时在 setIntent 后同步读取本次 caller/referrer，不沿用初次启动的 getLaunchedFromPackage/getCallingPackage。来源随本轮埋点快照固定，旋转屏幕保留本次来源；无法获取时传空字符串，不用当前应用包名替代，也不信任链接里的 packageName 参数。来源变化而链接参数不变时，新建风控/埋点上下文，但复用当前配置请求。Referrer 可能被调用方伪造，仅用于来源统计，不能当作安全认证。无需新增权限。应用版本仍通过 appVer 上报。
 
-所有项目自有日志统一使用固定 tag `yuyong`，与应用包名无关。统一入口为 `logging/AppLog`，新日志也通过该类输出。Android Studio 使用 `tag:yuyong`，命令行使用 `adb logcat -s yuyong`。消息前缀按类别区分：`[入口/Scheme]` 链接与参数、`[入口/来源]` 每条来源 API 的原始值/异常和最终包名、`[启动/隐私]` 入口判断、`[设备/OAID]` OAID 结果、`[接口/万能配置]` getconfig、`[接口/事件埋点]` eventTracking、`[埋点/初始化]` tracker.init、`[归因/缓存]` 实际归因、来源（SERVER/LOCAL/NONE）、缓存是否更新及存储异常、`[风控/流程]` 全局状态与上报结果、`[网页/加载]` 网页加载异常。每条日志还包含具体操作名称和分段序号，多行异常和长内容的每一段都会保留类别，避免 Logcat 截断。统一保留 Debug 输出、Release 关闭的规则。
+所有项目自有日志统一使用固定 tag `yuyong`，与应用包名无关。统一入口为 `logging/AppLog`，新日志也通过该类输出。Android Studio 使用 `tag:yuyong`，命令行使用 `adb logcat -s yuyong`。消息前缀按类别区分：`[入口/Scheme]` 链接与参数、`[入口/来源]` 每条来源 API 的原始值/异常和最终包名、`[启动/隐私]` 入口判断、`[设备/OAID]` OAID 结果、`[接口/万能配置]` getconfig、`[接口/事件埋点]` eventTracking、`[埋点/初始化]` tracker.init、`[归因/缓存]` 实际归因、来源（SERVER/LOCAL/NONE）、缓存是否更新及存储异常、`[风控/流程]` 全局状态与上报结果、`[网页/加载]` 网页加载异常；`[菜谱/图片]` 图片下载或解码失败的 URL 和原因。每条日志还包含具体操作名称和分段序号，多行异常和长内容的每一段都会保留类别，避免 Logcat 截断。统一保留 Debug 输出、Release 关闭的规则。
 
 输出示例（tag 均为 yuyong）：
 

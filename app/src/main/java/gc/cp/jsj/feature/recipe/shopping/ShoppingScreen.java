@@ -22,7 +22,7 @@ public final class ShoppingScreen extends RecipeScreen {
     private List<ShoppingItem> visible = Collections.emptyList();
     private final String[] categories;
     private int selectedFilter;
-    public ShoppingScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state) {
+    public ShoppingScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state) {
         super(context, data, navigator, images, state); header(R.string.recipe_shopping, true);
         categories = getResources().getStringArray(R.array.recipe_shopping_categories);
         selectedFilter = Math.max(0, Math.min(categories.length, this.state.getInt("filter")));

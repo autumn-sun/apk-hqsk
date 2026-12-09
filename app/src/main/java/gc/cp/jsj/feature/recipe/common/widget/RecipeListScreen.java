@@ -14,7 +14,7 @@ public abstract class RecipeListScreen extends RecipeScreen {
     protected RecipeListAdapter adapter;
     private RecipeGridAdapter gridAdapter;
     private TextView empty;
-    public RecipeListScreen(Context context, RecipeRepository data, RecipeNavigator navigator, LocalImageLoader images, Bundle state) {
+    public RecipeListScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state) {
         super(context, data, navigator, images, state);
     }
     protected void createList(int emptyText) {

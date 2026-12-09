@@ -12,8 +12,8 @@ import java.util.List;
 public final class RecipeListAdapter extends BaseAdapter {
     private List<Recipe> recipes = java.util.Collections.emptyList();
     private final Context context;
-    private final LocalImageLoader images;
-    public RecipeListAdapter(Context context, LocalImageLoader images) { this.context = context; this.images = images; }
+    private final RecipeImageLoader images;
+    public RecipeListAdapter(Context context, RecipeImageLoader images) { this.context = context; this.images = images; }
     public void submit(List<Recipe> value) { recipes = ImmutableLists.copyOf(value); notifyDataSetChanged(); }
     @Override public int getCount() { return recipes.size(); }
     @Override public Recipe getItem(int position) { return recipes.get(position); }

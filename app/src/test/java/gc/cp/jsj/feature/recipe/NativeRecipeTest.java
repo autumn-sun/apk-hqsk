@@ -40,7 +40,10 @@ public final class NativeRecipeTest {
         create(null);
     }
     private void create(Bundle state) throws Exception {
-        AtomicBoolean ready = new AtomicBoolean(); main = new RecipeMainView(activity, state, () -> ready.set(true), pages::add);
+        AtomicBoolean ready = new AtomicBoolean();
+        var images = new gc.cp.jsj.feature.recipe.common.widget.RecipeImageLoader(
+                java.util.concurrent.Executors.newSingleThreadExecutor(), (url, size) -> null);
+        main = new RecipeMainView(activity, state, () -> ready.set(true), pages::add, images);
         activity.setContentView(main);
         long deadline = System.nanoTime() + 15_000_000_000L;
         while (!ready.get() && System.nanoTime() < deadline) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10); }
