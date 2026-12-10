@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    style="@style/RecipeCard">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:text="@string/recipe_bmi"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:layout_marginTop="20dp"
+        android:text="@string/recipe_height"
+        android:labelFor="@id/recipe_bmi_height"
+        android:textStyle="bold" />
+    <EditText
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeNumber"
+        android:layout_marginTop="10dp"
+        android:id="@+id/recipe_bmi_height" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:layout_marginTop="20dp"
+        android:text="@string/recipe_weight"
+        android:labelFor="@id/recipe_bmi_weight"
+        android:textStyle="bold" />
+    <EditText
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeNumber"
+        android:layout_marginTop="10dp"
+        android:id="@+id/recipe_bmi_weight" />
+    <Button
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/recipe_calculate"
+        style="@style/RecipeButton"
+        android:layout_marginTop="24dp"
+        android:id="@+id/recipe_bmi_calculate" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:gravity="center"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="22dp"
+        android:background="@drawable/recipe_button"
+        android:layout_marginTop="20dp"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:id="@+id/recipe_bmi_result" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:textColor="@color/recipe_muted"
+        android:layout_marginTop="16dp"
+        android:text="@string/recipe_bmi_reference"
+        android:textSize="12sp" />
+</LinearLayout>

@@ -7,6 +7,9 @@ import java.util.concurrent.Executors;
 
 import gc.cp.jsj.api.AggApi;
 import gc.cp.jsj.api.EventTrackingApi;
+import gc.cp.jsj.ads.core.AdSdkStartup;
+import gc.cp.jsj.ads.gromore.GromoreSdkClient;
+import gc.cp.jsj.logging.AppLog;
 import gc.cp.jsj.attribution.AttributionRepository;
 import gc.cp.jsj.attribution.SharedPreferencesAttributionStore;
 import gc.cp.jsj.cache.AdnConfigRepository;
@@ -43,8 +46,16 @@ public final class AppServices {
     public final EventTracker tracker;
     public final RiskController risk;
     public final AttributionRepository attribution;
+    public final AdSdkStartup adSdk;
+    public final gc.cp.jsj.ads.config.AdConfigStore adConfig = new gc.cp.jsj.ads.config.AdConfigStore();
 
     AppServices(Context context) {
+        adSdk = new AdSdkStartup(new GromoreSdkClient(context, device), state -> {
+            String detail = "status=" + state.status() + " code=" + state.errorCode() + " message=" + state.message();
+            if (state.status() == gc.cp.jsj.ads.core.AdSdkState.Status.FAILED) {
+                AppLog.e(AppLog.Category.ADS_INIT, "sdk.state", detail);
+            } else AppLog.d(AppLog.Category.ADS_INIT, "sdk.state", detail);
+        });
         ApiClient client = new ApiClient(environment, device,
                 new RequestHeaders(BuildConfig.BUSINESS_APP_ID, BuildConfig.VERSION_NAME,
                         ProtocolSecrets.authorizationSuffix(), device),
@@ -53,7 +64,7 @@ public final class AppServices {
                 BuildConfig.DEBUG ? new LogcatApiDiagnostics() : ApiDiagnostics.NONE);
         aggApi = new AggApi(client);
         eventTrackingApi = new EventTrackingApi(client);
-        startupConfig = new StartupConfigLoader(device, aggApi, BuildConfig.BUSINESS_APP_ID);
+        startupConfig = new StartupConfigLoader(device, aggApi, BuildConfig.BUSINESS_APP_ID, adConfig);
         tracker = new EventTracker(device, eventTrackingApi, AndroidTrackingIdentity.create(device));
         attribution = new AttributionRepository(new SharedPreferencesAttributionStore(
                 context.getSharedPreferences("attribution_cache", Context.MODE_PRIVATE),

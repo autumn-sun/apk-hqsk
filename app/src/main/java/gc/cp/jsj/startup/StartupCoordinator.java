@@ -30,8 +30,8 @@ public final class StartupCoordinator {
         if (!started) {
             started = true;
             new HonorOaidClient().fetch(appContext, result -> {
-                if (BuildConfig.DEBUG) LogcatApiDiagnostics.logOaidResult(result);
                 device.complete(result);
+                if (BuildConfig.DEBUG) LogcatApiDiagnostics.logOaidResult(result);
             });
         }
         return request;

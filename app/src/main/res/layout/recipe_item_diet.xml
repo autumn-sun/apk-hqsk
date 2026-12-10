@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    style="@style/RecipeCard"
+    android:layout_marginBottom="14dp">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:textSize="17sp"
+        android:textStyle="bold"
+        android:id="@+id/recipe_diet_title" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:layout_marginTop="12dp"
+        android:textSize="14sp"
+        android:id="@+id/recipe_diet_description" />
+</LinearLayout>

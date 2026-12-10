@@ -1,6 +1,7 @@
 package gc.cp.jsj.feature.recipe.data.model;
 
 import gc.cp.jsj.feature.recipe.common.util.ImmutableLists;
+import gc.cp.jsj.feature.recipe.common.util.RecipeIdentifiers;
 import gc.cp.jsj.feature.recipe.data.remote.RecipeImageUrls;
 
 import org.json.JSONArray;
@@ -19,13 +20,14 @@ public final class Recipe {
 
     public Recipe(JSONObject json) {
         id = json.optString("id");
-        if (!id.matches("[a-zA-Z0-9_-]+")) throw new IllegalArgumentException("Invalid recipe id");
+        if (!RecipeIdentifiers.valid(id)) throw new IllegalArgumentException("Invalid recipe id");
         title = json.optString("title");
         cuisine = json.optString("cuisine");
         prepTime = json.optString("prepTime");
         cookTime = json.optString("cookTime");
         servings = json.optString("servings");
-        image = RecipeImageUrls.resolve("images/" + id + ".webp");
+        // The id was checked above. Locally constructed paths need no second validation.
+        image = RecipeImageUrls.BASE_URL + "images/" + id + ".webp";
         tags = strings(json.optJSONArray("tag"));
         efficacy = strings(json.optJSONArray("efficacy"));
         nutrition = strings(json.optJSONArray("nutrition"));
@@ -47,7 +49,7 @@ public final class Recipe {
             if (item == null) continue;
             String path = item.optString("image");
             String expected = "images/" + id + "-step" + (i + 1) + ".webp";
-            instructions.add(new Step(item.optString("instruction"), expected.equals(path) ? RecipeImageUrls.resolve(path) : ""));
+            instructions.add(new Step(item.optString("instruction"), expected.equals(path) ? RecipeImageUrls.BASE_URL + expected : ""));
         }
         steps = ImmutableLists.copyOf(instructions);
     }

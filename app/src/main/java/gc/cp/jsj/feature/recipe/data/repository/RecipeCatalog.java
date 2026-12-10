@@ -14,7 +14,11 @@ public final class RecipeCatalog {
     private final Map<String, Recipe> byId = new LinkedHashMap<>();
 
     public RecipeCatalog(String json) throws JSONException {
-        var data = new JSONObject(json).getJSONArray("recipes");
+        this(new JSONObject(json));
+    }
+
+    public RecipeCatalog(JSONObject json) throws JSONException {
+        var data = json.getJSONArray("recipes");
         for (int i = 0; i < data.length(); i++) {
             Recipe recipe = new Recipe(data.getJSONObject(i));
             if (byId.put(recipe.id, recipe) != null) throw new IllegalArgumentException("Duplicate recipe " + recipe.id);

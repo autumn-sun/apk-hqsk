@@ -5,6 +5,8 @@ import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
 import gc.cp.jsj.R;
+import gc.cp.jsj.logging.AppLog;
+import gc.cp.jsj.logging.OperationTimer;
 import gc.cp.jsj.feature.recipe.agreement.AgreementScreen;
 import gc.cp.jsj.feature.recipe.category.CategoryScreen;
 import gc.cp.jsj.feature.recipe.collection.CollectionScreen;
@@ -56,16 +58,26 @@ public final class RecipeMainView extends FrameLayout implements RecipeNavigator
         data = new RecipeRepository(context); images = imageLoader;
         LayoutInflater.from(context).inflate(R.layout.recipe_main, this, true);
         content = findViewById(R.id.recipe_content); tabs = findViewById(R.id.recipe_tabs);
-        tabDivider = findViewById(R.id.recipe_tab_divider); createTabs(); load();
+        tabDivider = findViewById(R.id.recipe_tab_divider); createTabs();
+        // Build the fixed home layout before JSON decoding finishes, then bind its data onShown().
+        if (restored == null) {
+            HomeScreen home = new HomeScreen(context, data, this, images, null); rootScreens.put(RecipeRoute.Page.HOME, home);
+            screen = home; content.addView(home, new FrameLayout.LayoutParams(-1, -1));
+        }
+        load();
     }
     private void load() {
-        content.removeAllViews(); ProgressBar progress = new ProgressBar(getContext());
-        FrameLayout.LayoutParams size = new FrameLayout.LayoutParams(ui.dp(32), ui.dp(32), Gravity.CENTER); content.addView(progress, size);
+        if (content.getChildCount() == 0) {
+            LayoutInflater.from(getContext()).inflate(R.layout.recipe_loading, content, true);
+        }
         data.load(() -> {
-            loaded = true; restoreRoutes(); showCurrent(); ready.run();
+            OperationTimer binding = OperationTimer.start(AppLog.Category.RECIPE, "content.bind");
+            loaded = true; restoreRoutes(); binding.mark("routes.restored");
+            showCurrent(); binding.mark("page.created");
+            ready.run(); binding.mark("ready.notified");
         }, error -> {
-            content.removeAllViews(); LinearLayout failure = ui.column(); ui.padded(failure);
-            failure.addView(ui.text(R.string.recipe_load_error, 17, false)); failure.addView(ui.button(R.string.reload, this::load));
+            content.removeAllViews(); View failure = LayoutInflater.from(getContext()).inflate(R.layout.recipe_load_error, content, false);
+            failure.findViewById(R.id.recipe_load_retry).setOnClickListener(v -> load());
             content.addView(failure); ready.run();
         });
     }
@@ -81,15 +93,12 @@ public final class RecipeMainView extends FrameLayout implements RecipeNavigator
     }
     private void createTabs() {
         for (int i = 0; i < TABS.length; i++) {
-            final int index = i; LinearLayout button = ui.column(); button.setGravity(Gravity.CENTER); button.setMinimumHeight(ui.dp(62));
-            button.setPadding(0, ui.dp(8), 0, ui.dp(6));
-            button.setContentDescription(getContext().getString(TITLES[i])); button.setFocusable(true); button.setBackground(ui.background(0xffffffff));
-            ImageView image = new ImageView(getContext()); image.setImageResource(ICONS[i]); image.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            button.addView(image, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
-            TextView caption = ui.text(TITLES[i], 12, false); caption.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams captionSize = new LinearLayout.LayoutParams(-1, -2); captionSize.topMargin = ui.dp(5);
-            button.addView(caption, captionSize); button.setOnClickListener(v -> selectTab(index));
-            tabs.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
+            final int index = i;
+            View button = LayoutInflater.from(getContext()).inflate(R.layout.recipe_tab_item, tabs, false);
+            button.setContentDescription(getContext().getString(TITLES[i]));
+            ((ImageView) button.findViewById(R.id.recipe_tab_icon)).setImageResource(ICONS[i]);
+            ((TextView) button.findViewById(R.id.recipe_tab_caption)).setText(TITLES[i]);
+            button.setOnClickListener(v -> selectTab(index)); tabs.addView(button);
         } updateTabs();
     }
     private void updateTabs() {

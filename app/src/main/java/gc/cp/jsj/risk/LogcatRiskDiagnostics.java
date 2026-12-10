@@ -28,7 +28,8 @@ public final class LogcatRiskDiagnostics implements RiskDiagnostics {
                 + " matchedPackage=" + decision.matchedPackage)
                 + (decision == null ? "" : " attributionId=" + decision.attributionId
                 + " usedLocalAttribution=" + decision.usedLocalAttribution)
-                + " reporting=" + state.reporting + " reportingError=" + state.reportingError);
+                + " reporting=" + state.reporting + " reportingError=" + state.reportingError
+                + " thread=" + Thread.currentThread().getName());
     }
 
 }

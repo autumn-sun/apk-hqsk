@@ -7,6 +7,7 @@ import gc.cp.jsj.feature.recipe.data.local.RecipeDatabase;
 import gc.cp.jsj.feature.recipe.data.local.RecipePreferences;
 import gc.cp.jsj.feature.recipe.data.model.LibraryState;
 import gc.cp.jsj.logging.AppLog;
+import gc.cp.jsj.logging.OperationTimer;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
@@ -30,17 +31,34 @@ public final class RecipeRepository implements AutoCloseable {
         database = new RecipeDatabase(context); preferences = new RecipePreferences(context);
     }
     public void load(Runnable success, Consumer<Throwable> failure) {
+        long queuedAt = OperationTimer.now();
         STORAGE_WORKER.execute(() -> {
+            OperationTimer.queue(AppLog.Category.RECIPE, "content.storage.queue", queuedAt);
+            OperationTimer timer = OperationTimer.start(AppLog.Category.RECIPE, "content.storage");
             try {
-                RecipeCatalog loaded;
+                String json;
                 try (var input = context.getAssets().open("recipe/data.json")) {
                     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
                     byte[] buffer = new byte[8192]; int count;
                     while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
-                    loaded = new RecipeCatalog(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+                    json = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
                 }
-                LibraryState saved = LibraryState.fromJson(database.load());
-                main.post(() -> { if (!closed) { catalog = loaded; library = saved; success.run(); } });
+                timer.mark("asset.read");
+                OperationTimer parsing = OperationTimer.start(AppLog.Category.RECIPE, "catalog.parse");
+                org.json.JSONObject decoded = new org.json.JSONObject(json);
+                parsing.mark("json.decode");
+                RecipeCatalog loaded = new RecipeCatalog(decoded);
+                parsing.mark("models.build");
+                timer.mark("catalog.parse");
+                String document = database.load();
+                timer.mark("database.read");
+                LibraryState saved = LibraryState.fromJson(document);
+                timer.mark("library.parse");
+                long postedAt = OperationTimer.now();
+                main.post(() -> { if (!closed) {
+                    OperationTimer.queue(AppLog.Category.RECIPE, "content.ui.queue", postedAt);
+                    catalog = loaded; library = saved; success.run();
+                } });
             } catch (Exception error) {
                 AppLog.w(AppLog.Category.RECIPE, "library.load", "Local content could not be loaded", error);
                 main.post(() -> { if (!closed) failure.accept(error); });

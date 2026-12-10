@@ -25,60 +25,48 @@ public final class HealthScreen extends RecipeScreen {
     private int selected, waterMask;
     private String waterDate;
     public HealthScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state) {
-        super(context, data, navigator, images, state); addView(ui.hero(R.string.recipe_health_title, R.string.recipe_health_subtitle));
-        LinearLayout content = ui.column(); ui.padded(content);
-        LinearLayout tabs = ui.row(); tabs.setBackgroundResource(R.drawable.recipe_card); tabs.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4)); content.addView(tabs);
-        int[] labels = {R.string.recipe_diet, R.string.recipe_bmi, R.string.recipe_water};
-        selected = Math.max(0, Math.min(2, this.state.getInt("section"))); sections = ui.column();
-        for (int i = 0; i < labels.length; i++) {
-            final int index = i; sectionButtons[i] = ui.button(labels[i], () -> select(index));
-            LayoutParams size = new LayoutParams(0, ui.dp(44), 1); size.leftMargin = ui.dp(2); size.rightMargin = ui.dp(2);
-            sectionButtons[i].setTextSize(13); sectionButtons[i].setMinHeight(0); sectionButtons[i].setMinimumHeight(0); tabs.addView(sectionButtons[i], size);
-        }
-        ui.add(content, sections, 18); showSection(); scroll = ui.scroll(content); addView(scroll, new LayoutParams(-1, 0, 1)); restoreScroll(scroll);
+        super(context, data, navigator, images, state); inflate(R.layout.recipe_screen_health);
+        ui.bindHero(this, R.string.recipe_health_title, R.string.recipe_health_subtitle);
+        selected = Math.max(0, Math.min(2, this.state.getInt("section"))); sections = findViewById(R.id.recipe_health_sections);
+        int[] ids = {R.id.recipe_section_diet, R.id.recipe_section_bmi, R.id.recipe_section_water};
+        for (int i = 0; i < ids.length; i++) { final int index = i; sectionButtons[i] = findViewById(ids[i]); sectionButtons[i].setOnClickListener(v -> select(index)); }
+        scroll = findViewById(R.id.recipe_scroll); showSection(); restoreScroll(scroll);
     }
+    private LinearLayout panel(int layout) { return (LinearLayout) android.view.LayoutInflater.from(getContext()).inflate(layout, sections, false); }
     private LinearLayout diet() {
-        LinearLayout diet = ui.column();
+        LinearLayout diet = panel(R.layout.recipe_health_diet);
         String[] titles = getResources().getStringArray(R.array.recipe_diet_titles), descriptions = getResources().getStringArray(R.array.recipe_diet_texts);
         for (int i = 0; i < titles.length; i++) {
-            LinearLayout card = ui.card(); card.addView(ui.text(titles[i], 17, true)); ui.add(card, ui.text(descriptions[i], 14, false), 12);
-            LayoutParams size = new LayoutParams(-1, -2); size.topMargin = i == 0 ? 0 : ui.dp(14); diet.addView(card, size);
-        }
-        return diet;
+            android.view.View card = android.view.LayoutInflater.from(getContext()).inflate(R.layout.recipe_item_diet, diet, false);
+            ((TextView) card.findViewById(R.id.recipe_diet_title)).setText(titles[i]);
+            ((TextView) card.findViewById(R.id.recipe_diet_description)).setText(descriptions[i]); diet.addView(card);
+        } return diet;
     }
     private LinearLayout bmi() {
-        LinearLayout panel = ui.card(); panel.addView(ui.text(R.string.recipe_bmi, 20, true));
-        ui.add(panel, ui.text(R.string.recipe_height, 14, true), 20); height = number(state.getString("height", data.preferences.height())); ui.add(panel, height, 10);
-        ui.add(panel, ui.text(R.string.recipe_weight, 14, true), 20); weight = number(state.getString("weight", data.preferences.weight())); ui.add(panel, weight, 10);
-        Button calculate = ui.button(R.string.recipe_calculate, () -> calculate(true)); ui.select(calculate, true); ui.add(panel, calculate, 24);
-        result = ui.text("", 24, true); result.setGravity(android.view.Gravity.CENTER); result.setPadding(ui.dp(16), ui.dp(22), ui.dp(16), ui.dp(22));
-        result.setBackground(ui.background(ui.color(R.color.recipe_accent_soft))); ui.add(panel, result, 20);
-        ui.add(panel, ui.muted(getContext().getText(R.string.recipe_bmi_reference), 12), 16); calculate(false); return panel;
+        LinearLayout panel = panel(R.layout.recipe_health_bmi);
+        height = panel.findViewById(R.id.recipe_bmi_height); weight = panel.findViewById(R.id.recipe_bmi_weight);
+        height.setText(state.getString("height", data.preferences.height())); weight.setText(state.getString("weight", data.preferences.weight()));
+        result = panel.findViewById(R.id.recipe_bmi_result);
+        panel.findViewById(R.id.recipe_bmi_calculate).setSelected(true);
+        panel.findViewById(R.id.recipe_bmi_calculate).setOnClickListener(v -> calculate(true)); calculate(false); return panel;
     }
     private LinearLayout water() {
-        LinearLayout panel = ui.card(); panel.addView(ui.text(R.string.recipe_water_goal, 20, true));
-        GridLayout grid = new GridLayout(getContext()); grid.setColumnCount(4); ui.add(panel, grid, 18);
+        LinearLayout panel = panel(R.layout.recipe_health_water);
+        int[] ids = {R.id.recipe_cup_0, R.id.recipe_cup_1, R.id.recipe_cup_2, R.id.recipe_cup_3,
+                R.id.recipe_cup_4, R.id.recipe_cup_5, R.id.recipe_cup_6, R.id.recipe_cup_7};
         waterDate = LocalDate.now().toString(); waterMask = data.preferences.waterMask();
         for (int i = 0; i < cups.length; i++) {
-            final int index = i; cups[i] = new CheckBox(getContext()); cups[i].setButtonDrawable((android.graphics.drawable.Drawable) null);
-            cups[i].setText(getContext().getString(R.string.recipe_water_cup_tile, i + 1)); cups[i].setContentDescription(getContext().getString(R.string.recipe_water_cup, i + 1));
-            cups[i].setGravity(android.view.Gravity.CENTER); cups[i].setTextSize(12); cups[i].setTextColor(0xff4596bd); cups[i].setBackgroundResource(R.drawable.recipe_water_cup);
-            cups[i].setPadding(ui.dp(2), ui.dp(4), ui.dp(2), ui.dp(4)); cups[i].setOnClickListener(v -> {
+            final int index = i; cups[i] = panel.findViewById(ids[i]);
+            cups[i].setText(getContext().getString(R.string.recipe_water_cup_tile, i + 1));
+            cups[i].setContentDescription(getContext().getString(R.string.recipe_water_cup, i + 1));
+            cups[i].setOnClickListener(v -> {
                 String today = LocalDate.now().toString(); waterMask = new DailyWaterRecord(waterDate, waterMask).maskOn(today); waterDate = today;
                 waterMask ^= 1 << index; data.preferences.saveWater(waterMask); renderWater();
             });
-            GridLayout.LayoutParams size = new GridLayout.LayoutParams(GridLayout.spec(i / 4), GridLayout.spec(i % 4, 1f));
-            size.width = 0; size.height = ui.dp(82); size.setMargins(ui.dp(3), ui.dp(5), ui.dp(3), ui.dp(5)); grid.addView(cups[i], size);
         }
-        progress = new ProgressBar(getContext(), null, android.R.attr.progressBarStyleHorizontal); progress.setMax(2000); ui.add(panel, progress, 20);
-        progressText = ui.text("", 14, true); ui.add(panel, progressText, 10);
-        ui.add(panel, ui.button(R.string.recipe_save, () -> { refreshDay(); data.preferences.saveWater(waterMask); ui.toast(R.string.recipe_saved); }), 20);
+        progress = panel.findViewById(R.id.recipe_water_progress); progressText = panel.findViewById(R.id.recipe_water_text);
+        panel.findViewById(R.id.recipe_water_save).setOnClickListener(v -> { refreshDay(); data.preferences.saveWater(waterMask); ui.toast(R.string.recipe_saved); });
         renderWater(); return panel;
-    }
-    private EditText number(String value) {
-        EditText input = new EditText(getContext()); input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        input.setSingleLine(true); input.setText(value); input.setTextSize(16); input.setBackground(ui.background(ui.color(R.color.recipe_paper)));
-        input.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14)); return input;
     }
     private void calculate(boolean notifyError) {
         try {

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/recipe_hero"
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="24dp"
+    android:id="@+id/recipe_hero">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:textColor="@android:color/white"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:id="@+id/recipe_hero_title" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:textColor="#F2FFFFFF"
+        android:layout_marginTop="8dp"
+        android:textSize="13sp"
+        android:id="@+id/recipe_hero_subtitle" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:visibility="gone"
+        android:id="@+id/recipe_hero_extra" />
+</LinearLayout>

@@ -1,0 +1,119 @@
+package gc.cp.jsj.ads.splash;
+
+import android.app.Activity;
+import android.os.Looper;
+import android.view.View;
+import android.widget.FrameLayout;
+import com.bytedance.sdk.openadsdk.*;
+import com.bytedance.sdk.openadsdk.mediation.manager.MediationSplashManager;
+import java.lang.reflect.Proxy;
+import java.time.Duration;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.*;
+import static org.junit.Assert.*;
+import static org.robolectric.Shadows.shadowOf;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34, application = android.app.Application.class,
+        instrumentedPackages = "com.bytedance.sdk.openadsdk", shadows = LaunchSplashControllerTest.SdkShadow.class)
+public class LaunchSplashControllerTest {
+    @Implements(TTAdSdk.class) public static class SdkShadow {
+        static TTAdManager manager;
+        @Implementation protected static void __staticInitializer__() {}
+        @Implementation protected static TTAdManager getAdManager() { return manager; }
+    }
+    private ActivityController<Activity> host;
+    private LaunchSplashController request;
+    private FrameLayout root;
+    private TTAdNative.CSJSplashAdListener events;
+    private CSJSplashAd.SplashAdListener interaction;
+    private CSJSplashAd ad;
+    private View view;
+    private AdSlot slot;
+    private int requests, completions, destroys;
+    private String failure;
+    @SuppressWarnings("unchecked") private <T> T proxy(Class<T> type, java.util.function.BiFunction<String,Object[],Object> body) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (object, method, args) -> {
+            Object result = body.apply(method.getName(), args);
+            if (result != null) return result;
+            if (method.getReturnType() == boolean.class) return false;
+            if (method.getReturnType() == int.class) return 0;
+            return null;
+        });
+    }
+    private CSJAdError error(int code, String reason) {
+        return new CSJAdError() {
+            @Override public int getCode() { return code; }
+            @Override public String getMsg() { return reason; }
+        };
+    }
+    @Before public void setup() {
+        host = Robolectric.buildActivity(Activity.class).setup();
+        root = new FrameLayout(host.get()); host.get().setContentView(root); view = new View(host.get());
+        MediationSplashManager manager = proxy(MediationSplashManager.class, (name, args) -> {
+            if (name.equals("destroy")) destroys++; return null;
+        });
+        ad = proxy(CSJSplashAd.class, (name,args) -> switch (name) {
+            case "getSplashView" -> view;
+            case "getMediationManager" -> manager;
+            case "setSplashAdListener" -> { interaction = (CSJSplashAd.SplashAdListener) args[0]; yield null; }
+            default -> null;
+        });
+        TTAdNative loader = proxy(TTAdNative.class, (name,args) -> {
+            if (name.equals("loadSplashAd")) { requests++; slot = (AdSlot) args[0]; events = (TTAdNative.CSJSplashAdListener) args[1]; }
+            return null;
+        });
+        SdkShadow.manager = proxy(TTAdManager.class, (name,args) -> name.equals("createAdNative") ? loader : null);
+        request = new LaunchSplashController(host.get(), root, "123456789", true, error -> { completions++; failure = error; });
+        request.start(); draw();
+    }
+    private void draw() {
+        root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2412, View.MeasureSpec.EXACTLY));
+        root.layout(0,0,1080,2412); root.getViewTreeObserver().dispatchOnPreDraw();
+    }
+    @After public void close() { request.close(); host.pause().stop().destroy(); }
+    @Test public void requestsActualFullWindowSizeAndShowsOnlyAfterRendering() {
+        assertEquals(1, requests); assertEquals("123456789", slot.getCodeId());
+        assertEquals(1080, slot.getImgAcceptedWidth()); assertEquals(2412, slot.getImgAcceptedHeight());
+        events.onSplashLoadSuccess(ad); assertNull(view.getParent());
+        events.onSplashRenderSuccess(ad); assertNotNull(view.getParent()); assertEquals(0, completions);
+        interaction.onSplashAdShow(ad); interaction.onSplashAdClose(ad, 0);
+        assertEquals(1, completions); assertEquals("", failure); assertEquals(1, destroys);
+        interaction.onSplashAdClose(ad, 0); assertEquals(1, completions); assertEquals(1, destroys);
+    }
+    @Test public void sdkFailurePreservesUnderlyingReasonAndCompletesOnce() {
+        events.onSplashLoadFail(error(20005, "40021 SHA1 mismatch"));
+        assertEquals(1, completions); assertTrue(failure.contains("20005")); assertTrue(failure.contains("40021 SHA1 mismatch"));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6)); assertEquals(1, completions);
+    }
+    @Test public void missingCallbackTimesOutAndDisposesLateAd() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5));
+        assertEquals(0, completions);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
+        assertEquals(1, completions); assertTrue(failure.contains("8 秒"));
+        events.onSplashLoadSuccess(ad); events.onSplashRenderSuccess(ad);
+        assertNull(view.getParent()); assertEquals(1, destroys); assertEquals(1, completions);
+    }
+    @Test public void successfulAdAfterSixSecondsCanStillBeDisplayed() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6));
+        assertEquals(0, completions);
+        events.onSplashLoadSuccess(ad); events.onSplashRenderSuccess(ad);
+        assertNotNull(view.getParent()); interaction.onSplashAdShow(ad);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
+        assertEquals(0, completions);
+        interaction.onSplashAdClose(ad, 0); assertEquals(1, completions);
+        assertEquals("", failure);
+    }
+    @Test public void pausedActivityDefersDisplayUntilResume() {
+        request.pause(); events.onSplashRenderSuccess(ad); assertNull(view.getParent());
+        request.resume(); assertNotNull(view.getParent());
+    }
+    @Test public void destroyingHostDoesNotNavigateOrShowLateErrors() {
+        request.close(); events.onSplashRenderSuccess(ad);
+        events.onSplashLoadFail(error(99,"late"));
+        assertEquals(0, completions); assertEquals(1, destroys); assertNull(view.getParent());
+    }
+}

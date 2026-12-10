@@ -22,20 +22,19 @@ public abstract class RecipeListScreen extends RecipeScreen {
     }
     protected void createGrid(int emptyText) { createList(emptyText, true); }
     private void createList(int emptyText, boolean grid) {
-        FrameLayout frame = new FrameLayout(getContext()); list = new ListView(getContext());
-        list.setDivider(new android.graphics.drawable.ColorDrawable(ui.color(R.color.recipe_paper)));
-        list.setDividerHeight(ui.dp(14)); list.setClipToPadding(false); list.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(24));
-        list.setSelector(android.R.color.transparent); list.setVerticalScrollBarEnabled(false);
+        list = findViewById(R.id.recipe_list); empty = findViewById(R.id.recipe_list_empty); empty.setText(emptyText);
         if (grid) {
             gridAdapter = new RecipeGridAdapter(getContext(), images, recipe -> navigator.open(new RecipeRoute(RecipeRoute.Page.DETAIL, recipe.id)));
-            list.setAdapter(gridAdapter);
-        } else { adapter = new RecipeListAdapter(getContext(), images); list.setAdapter(adapter); }
-        empty = ui.text(emptyText, 16, false); empty.setGravity(android.view.Gravity.CENTER); empty.setPadding(ui.dp(24), 0, ui.dp(24), 0);
-        frame.addView(list, new FrameLayout.LayoutParams(-1, -1)); frame.addView(empty, new FrameLayout.LayoutParams(-1, -1));
-        list.setEmptyView(empty); addView(frame, new LayoutParams(-1, 0, 1));
+        } else { adapter = new RecipeListAdapter(getContext(), images); }
+        list.setEmptyView(empty);
         if (!grid) list.setOnItemClickListener((parent, view, position, id) -> navigator.open(new RecipeRoute(RecipeRoute.Page.DETAIL, adapter.getItem(position).id)));
     }
-    protected void showRecipes(List<Recipe> recipes) { if (gridAdapter != null) gridAdapter.submit(recipes); else adapter.submit(recipes); }
+    protected void showRecipes(List<Recipe> recipes) {
+        BaseAdapter rows = gridAdapter != null ? gridAdapter : adapter;
+        if (gridAdapter != null) gridAdapter.submit(recipes); else adapter.submit(recipes);
+        // Install after headers exist, so ListView observes the final wrapper and updates its empty state.
+        if (list.getAdapter() == null) list.setAdapter(rows);
+    }
     protected void restoreList() { list.post(() -> list.setSelectionFromTop(state.getInt("list_position"), state.getInt("list_offset"))); }
     @Override public Bundle saveState() {
         Bundle result = super.saveState(); result.putInt("list_position", list.getFirstVisiblePosition());

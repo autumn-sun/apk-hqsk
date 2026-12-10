@@ -50,8 +50,9 @@ public final class NativeRecipeTest {
         shadowOf(Looper.getMainLooper()).idle(); assertTrue("Local content should load", ready.get());
         assertNotNull(find(main, view -> view instanceof RecipeScreen));
     }
-    @After public void teardown() {
+    @After public void teardown() throws Exception {
         if (main != null) main.close(); if (controller != null) controller.pause().stop().destroy();
+        gc.cp.jsj.testing.RecipeStorageIdle.await();
     }
     @Test public void allFourTabsAreNativeAndBackReturnsToHome() {
         assertNull(find(main, v -> v instanceof WebView));
@@ -63,7 +64,7 @@ public final class NativeRecipeTest {
     }
     @Test public void rootTabsReuseTheirExistingViewsAndKeepHomeFilters() {
         RecipeScreen home = (RecipeScreen) find(main, view -> view instanceof RecipeScreen);
-        View tag = find(main, view -> view instanceof TextView && "家常菜".contentEquals(((TextView) view).getText())); tag.performClick();
+        View tag = homeTag("家常菜"); tag.performClick();
         LinearLayout tabs = main.findViewById(R.id.recipe_tabs);
         RecipeScreen[] roots = new RecipeScreen[4]; roots[0] = home;
         for (int i = 1; i < roots.length; i++) { tabs.getChildAt(i).performClick(); roots[i] = (RecipeScreen) find(main, view -> view instanceof RecipeScreen); }
@@ -71,7 +72,7 @@ public final class NativeRecipeTest {
             tabs.getChildAt(i).performClick(); assertSame(roots[i], find(main, view -> view instanceof RecipeScreen));
         }
         tabs.getChildAt(0).performClick(); assertSame(home, find(main, view -> view instanceof RecipeScreen));
-        assertSame(tag, find(main, view -> view instanceof TextView && "家常菜".contentEquals(((TextView) view).getText()))); assertTrue(tag.isSelected());
+        assertTrue(homeTag("家常菜").isSelected());
         main.open(new RecipeRoute(RecipeRoute.Page.DETAIL, "pasta")); assertTrue(main.back());
         assertSame(home, find(main, view -> view instanceof RecipeScreen));
     }
@@ -159,6 +160,10 @@ public final class NativeRecipeTest {
     }
     @Test @Config(sdk = 28) public void nativeCatalogAndNavigationAlsoRunOnMinimumAndroidVersion() {
         assertEquals("/recipe/home", lastPage()); main.open(new RecipeRoute(RecipeRoute.Page.DETAIL, "pasta")); assertEquals("/recipe/detail", lastPage()); assertTrue(main.back());
+        ((LinearLayout) main.findViewById(R.id.recipe_tabs)).getChildAt(3).performClick();
+        assertTrue(main.findViewById(R.id.recipe_profile_icon).getClipToOutline());
+        assertTrue(main.findViewById(R.id.recipe_profile_records_group).getClipToOutline());
+        assertTrue(main.findViewById(R.id.recipe_profile_about_group).getClipToOutline());
     }
     @Test public void sqliteDocumentSurvivesDatabaseReopen() throws Exception {
         RecipeDatabase database = new RecipeDatabase(activity); LibraryState library = new LibraryState(); library.toggleFavorite("ramen");
@@ -220,13 +225,13 @@ public final class NativeRecipeTest {
         assertEquals("/recipe/collection", lastPage()); assertEquals(View.GONE, main.findViewById(R.id.recipe_tabs).getVisibility());
     }
     @Test public void homeGridCardsOpenTheCorrectRecipeAndReturnToTheSameTag() {
-        View tag = find(main, view -> view instanceof TextView && ((TextView) view).getText().toString().equals("家常菜"));
+        View tag = homeTag("家常菜");
         assertNotNull(tag); tag.performClick();
         ListView list = (ListView) find(main, view -> view instanceof ListView);
         int first = list.getHeaderViewsCount(); View row = list.getAdapter().getView(first, null, list);
         View card = ((LinearLayout) row).getChildAt(0); assertNotNull(card.getContentDescription()); card.performClick();
         assertEquals("/recipe/detail", lastPage()); assertTrue(main.back());
-        tag = find(main, view -> view instanceof TextView && ((TextView) view).getText().toString().equals("家常菜")); assertTrue(tag.isSelected());
+        tag = homeTag("家常菜"); assertTrue(tag.isSelected());
     }
     @Test @Config(qualifiers = "w360dp-h760dp-xxhdpi")
     public void aRealTouchOnTheGridCardReachesItsRecipeClickTarget() {
@@ -260,6 +265,33 @@ public final class NativeRecipeTest {
         main.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2280, View.MeasureSpec.EXACTLY));
         main.layout(0, 0, 1080, 2280); shadowOf(Looper.getMainLooper()).idle();
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(220));
+    }
+    @Test public void preparedHomeBindsTheCatalogAndShowsItsListAfterLoading() {
+        layoutPage();
+        ListView list = main.findViewById(R.id.recipe_list);
+        assertEquals(51, list.getAdapter().getCount());
+        assertEquals("list visibility, adapter count=" + list.getAdapter().getCount(), View.VISIBLE, list.getVisibility());
+        assertEquals(View.GONE, main.findViewById(R.id.recipe_list_empty).getVisibility());
+    }
+    @Test public void homeTagListRecyclesViewsAndKeepsAllTagsReachable() {
+        layoutPage(); androidx.recyclerview.widget.RecyclerView tags = main.findViewById(R.id.recipe_home_tags);
+        assertTrue(tags.getAdapter().getItemCount() > 40);
+        assertTrue(tags.getChildCount() > 0); assertTrue(tags.getChildCount() < tags.getAdapter().getItemCount());
+        int last = tags.getAdapter().getItemCount() - 1;
+        tags.scrollToPosition(last); layoutPage(); layoutPage();
+        assertNotNull(tags.findViewHolderForAdapterPosition(last));
+        tags.findViewHolderForAdapterPosition(last).itemView.performClick(); layoutPage();
+        tags.scrollBy(100000, 0); layoutPage();
+        assertNotNull(tags.findViewHolderForAdapterPosition(last));
+        assertTrue(tags.findViewHolderForAdapterPosition(last).itemView.isSelected());
+    }
+    private View homeTag(String label) {
+        var data = (gc.cp.jsj.feature.recipe.data.repository.RecipeRepository) org.robolectric.util.ReflectionHelpers.getField(main, "data");
+        int index = data.catalog.categories(gc.cp.jsj.feature.recipe.data.repository.RecipeCatalog.Category.TAG).indexOf(label) + 1;
+        assertTrue(index > 0);
+        androidx.recyclerview.widget.RecyclerView tags = main.findViewById(R.id.recipe_home_tags); tags.scrollToPosition(index); layoutPage();
+        View result = find(tags, view -> view instanceof TextView && label.contentEquals(((TextView) view).getText()));
+        assertNotNull(label, result); return result;
     }
     private String lastPage() { return pages.get(pages.size() - 1); }
     private int listCount() { return ((ListView) find(main, v -> v instanceof ListView)).getAdapter().getCount(); }

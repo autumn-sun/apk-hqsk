@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Framework ImageViews under AppTheme require android:tint; AppCompat is only an ad SDK dependency. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint">
+    <ImageView
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:src="@drawable/ic_recipe_search"
+        android:tint="#9A9F9A"
+        android:importantForAccessibility="no" />
+    <TextView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:layout_weight="1"
+        android:paddingStart="9dp"
+        android:paddingEnd="4dp"
+        android:textColor="@color/recipe_muted"
+        android:text="@string/recipe_search_short_hint"
+        android:id="@+id/recipe_search_hint" />
+    <EditText
+        android:layout_width="0dp"
+        android:layout_height="42dp"
+        android:layout_weight="1"
+        android:paddingStart="9dp"
+        android:paddingEnd="4dp"
+        android:textSize="14sp"
+        android:singleLine="true"
+        android:includeFontPadding="false"
+        android:textColor="@color/recipe_ink"
+        android:textColorHint="#A1A5A1"
+        android:background="@android:color/transparent"
+        android:hint="@string/recipe_search_short_hint"
+        android:imeOptions="actionSearch"
+        android:visibility="gone"
+        android:id="@+id/recipe_search_input" />
+    <Button
+        android:layout_width="58dp"
+        android:layout_height="38dp"
+        android:text="@string/recipe_search"
+        style="@style/RecipeButton"
+        android:minHeight="0dp"
+        android:minWidth="0dp"
+        android:padding="0dp"
+        android:id="@+id/recipe_search_submit" />
+</merge>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:id="@+id/recipe_list_container">
+    <ListView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:divider="@color/recipe_paper"
+        android:dividerHeight="14dp"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="24dp"
+        android:clipToPadding="false"
+        android:listSelector="@android:color/transparent"
+        android:scrollbars="none"
+        android:id="@+id/recipe_list" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        style="@style/RecipeText"
+        android:gravity="center"
+        android:paddingHorizontal="24dp"
+        android:textSize="16sp"
+        android:id="@+id/recipe_list_empty" />
+</FrameLayout>

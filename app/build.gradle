@@ -22,6 +22,22 @@ def signingValue = { String field ->
 
 dependencies {
     implementation 'com.github.gzu-liyujiang:Android_CN_OAID:4.2.17'
+    // Public Honor API is also called directly to keep its result off the UI callback adapter.
+    implementation 'com.hihonor.mcs:ads-identifier:1.0.2.301'
+    // One matched set from the official 7.9.2.3 bundle; do not also add Maven copies.
+    implementation files(
+            'libs/ads/gromore/open_ad_sdk_7.9.2.3.aar',
+            'libs/ads/adapters/mediation_gdt_adapter_4.701.1571.1.aar',
+            'libs/ads/adapters/mediation_baidu_adapter_9.4603.1.aar',
+            'libs/ads/adapters/mediation_ks_adapter_5.7.20.1.1.aar',
+            'libs/ads/adn/gdt/GDTSDK.unionNormal.4.701.1571.aar',
+            'libs/ads/adn/baidu/Baidu_MobAds_SDK_v9.4603.aar',
+            'libs/ads/adn/ks/kssdk-ad-5.7.20.1.aar')
+    implementation 'com.squareup.okhttp3:okhttp:3.12.1'
+    // Jetifier adapts the supplied AARs' legacy Support references for current AGP.
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.legacy:legacy-support-v4:1.0.0'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     testImplementation 'org.robolectric:robolectric:4.18.1'
@@ -55,6 +71,10 @@ android {
         versionCode = 10010
         versionName = '1.00.10'
         buildConfigField 'int', 'BUSINESS_APP_ID', '6007'
+        buildConfigField 'String', 'GROMORE_APP_ID', '"5944950"'
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
     }
 
     flavorDimensions += 'environment'
@@ -79,8 +99,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.release
+        }
         release {
             signingConfig = signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'ads-proguard-rules.pro'
         }
     }
 

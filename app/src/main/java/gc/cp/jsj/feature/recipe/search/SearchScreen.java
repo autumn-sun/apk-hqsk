@@ -11,22 +11,22 @@ import gc.cp.jsj.feature.recipe.navigation.*;
 
 public final class SearchScreen extends RecipeListScreen {
     private final EditText input;
-    private final LinearLayout recent;
+    private final android.view.View recent;
+    private final FlowLayout recentTags;
     private final TextView count, noResults;
     private String query;
     public SearchScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state, String initialQuery) {
-        super(context, data, navigator, images, state); header(R.string.recipe_search, true);
+        super(context, data, navigator, images, state); inflate(R.layout.recipe_screen_search); header(R.string.recipe_search, true);
         query = this.state.getString("query", initialQuery);
-        LinearLayout searchArea = ui.column(); searchArea.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
-        RecipeSearchBar searchBar = new RecipeSearchBar(context, true, this.state.getString("draft", query), this::search);
-        input = searchBar.input(); searchArea.addView(searchBar); addView(searchArea);
-        createGrid(R.string.recipe_no_results);
-        LinearLayout intro = ui.column(); recent = ui.column(); intro.addView(recent); renderRecent();
-        LinearLayout hot = ui.card(); hot.addView(ui.text(R.string.recipe_search_hot, 17, true)); FlowLayout tags = new FlowLayout(context);
+        RecipeSearchBar searchBar = findViewById(R.id.recipe_search_bar); searchBar.bind(true, this.state.getString("draft", query), this::search);
+        input = searchBar.input(); createGrid(R.string.recipe_no_results);
+        android.view.View intro = android.view.LayoutInflater.from(context).inflate(R.layout.recipe_header_search, list, false);
+        recent = intro.findViewById(R.id.recipe_search_recent); recentTags = intro.findViewById(R.id.recipe_search_recent_tags);
+        intro.findViewById(R.id.recipe_search_clear).setOnClickListener(v -> ui.confirm(R.string.recipe_search_history, () -> { data.library.clearSearches(); saveLibrary(); renderRecent(); }));
+        FlowLayout tags = intro.findViewById(R.id.recipe_search_hot_tags);
         for (String keyword : getResources().getStringArray(R.array.recipe_hot_searches)) tags.addView(ui.chip(keyword, true, () -> search(keyword)));
-        ui.add(hot, tags, 14); ui.add(intro, hot, 16);
-        count = ui.text("", 18, true); ui.add(intro, count, 24); noResults = ui.muted(context.getText(R.string.recipe_no_results), 15);
-        ui.add(intro, noResults, 20); ui.space(intro, 16); list.addHeaderView(intro, null, false);
+        count = intro.findViewById(R.id.recipe_search_count); noResults = intro.findViewById(R.id.recipe_search_no_results);
+        list.addHeaderView(intro, null, false); renderRecent();
         if (state == null && !query.isEmpty()) { data.library.search(query); saveLibrary(); renderRecent(); }
         renderResults(); restoreList();
     }
@@ -37,15 +37,8 @@ public final class SearchScreen extends RecipeListScreen {
         if (keyboard != null) keyboard.hideSoftInputFromWindow(input.getWindowToken(), 0); input.clearFocus();
     }
     private void renderRecent() {
-        recent.removeAllViews(); if (data.library.searches().isEmpty()) return;
-        LinearLayout card = ui.card(), title = ui.row();
-        title.addView(ui.text(R.string.recipe_search_history, 17, true), new LayoutParams(0, -2, 1));
-        title.addView(ui.iconButton(R.drawable.ic_recipe_delete, R.string.recipe_clear, () -> ui.confirm(R.string.recipe_search_history, () -> {
-            data.library.clearSearches(); saveLibrary(); renderRecent();
-        })), new LayoutParams(ui.dp(44), ui.dp(44))); card.addView(title);
-        FlowLayout tags = new FlowLayout(getContext());
-        for (String keyword : data.library.searches()) tags.addView(ui.chip(keyword, false, () -> search(keyword)));
-        ui.add(card, tags, 8); recent.addView(card);
+        recent.setVisibility(data.library.searches().isEmpty() ? GONE : VISIBLE); recentTags.removeAllViews();
+        for (String keyword : data.library.searches()) recentTags.addView(ui.chip(keyword, false, () -> search(keyword)));
     }
     private void renderResults() {
         var results = data.catalog.search(query); showRecipes(results);

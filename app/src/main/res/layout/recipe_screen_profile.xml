@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:scrollbars="none"
+        android:clipToPadding="false"
+        android:layout_weight="1"
+        android:id="@+id/recipe_scroll">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:background="@drawable/recipe_hero"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="30dp"
+                android:paddingBottom="32dp">
+                <gc.cp.jsj.feature.recipe.common.widget.RoundedImageView
+                    android:layout_width="74dp"
+                    android:layout_height="74dp"
+                    android:src="@drawable/ic_app"
+                    android:background="@drawable/recipe_profile_icon"
+                    android:elevation="10dp"
+                    android:outlineAmbientShadowColor="#663C2314"
+                    android:outlineSpotShadowColor="#993C2314"
+                    android:importantForAccessibility="no"
+                    android:id="@+id/recipe_profile_icon" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/RecipeText"
+                    android:gravity="center"
+                    android:textColor="@android:color/white"
+                    android:layout_marginTop="14dp"
+                    android:text="@string/app_name"
+                    android:textSize="25sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/RecipeText"
+                    android:gravity="center"
+                    android:textColor="#F2FFFFFF"
+                    android:layout_marginTop="8dp"
+                    android:textSize="13sp"
+                    android:id="@+id/recipe_profile_version" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="24dp"
+                android:paddingBottom="32dp">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/RecipeText"
+                    android:textColor="@color/recipe_muted"
+                    android:text="@string/recipe_profile_records"
+                    android:textSize="13sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/recipe_card"
+                    android:layout_marginTop="12dp"
+                    android:id="@+id/recipe_profile_records_group">
+                    <include layout="@layout/recipe_item_menu" android:id="@+id/recipe_menu_collection" />
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/recipe_border"
+                        android:layout_marginStart="64dp"
+                        android:layout_marginEnd="16dp" />
+                    <include layout="@layout/recipe_item_menu" android:id="@+id/recipe_menu_history" />
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/recipe_border"
+                        android:layout_marginStart="64dp"
+                        android:layout_marginEnd="16dp" />
+                    <include layout="@layout/recipe_item_menu" android:id="@+id/recipe_menu_shopping" />
+                </LinearLayout>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/RecipeText"
+                    android:textColor="@color/recipe_muted"
+                    android:layout_marginTop="26dp"
+                    android:text="@string/recipe_profile_about"
+                    android:textSize="13sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/recipe_card"
+                    android:layout_marginTop="12dp"
+                    android:id="@+id/recipe_profile_about_group">
+                    <include layout="@layout/recipe_item_menu" android:id="@+id/recipe_menu_privacy" />
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/recipe_border"
+                        android:layout_marginStart="64dp"
+                        android:layout_marginEnd="16dp" />
+                    <include layout="@layout/recipe_item_menu" android:id="@+id/recipe_menu_user" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</merge>

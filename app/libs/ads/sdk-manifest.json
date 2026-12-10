@@ -1,0 +1,47 @@
+{
+  "sourceArchive": "79853a51c7a9e9117ef005a6d2ac2aeb.zip",
+  "sourceSha256": "07b48784a438146f73df83a391e13bfea36004fcdc40a1da0488bd930d9edd0f",
+  "fusionVersion": "7.9.2.3",
+  "files": [
+    {
+      "file": "gromore/open_ad_sdk_7.9.2.3.aar",
+      "bytes": 12768646,
+      "sha256": "619db41e93471c57576ee0db1c66a75e033a3839f6faef9d888567ced7b4f63f"
+    },
+    {
+      "file": "adapters/mediation_gdt_adapter_4.701.1571.1.aar",
+      "bytes": 150883,
+      "sha256": "c5fc1f6591c040351821113a6a8d7ef39a73593a6aed1d034a6d24bf26b541e3"
+    },
+    {
+      "file": "adapters/mediation_ks_adapter_5.7.20.1.1.aar",
+      "bytes": 150228,
+      "sha256": "a5e6eae1374ef290348b33fa44cdc15742c4baae6fbbf0c68b29b728b22652b0"
+    },
+    {
+      "file": "adapters/mediation_baidu_adapter_9.4603.1.aar",
+      "bytes": 113746,
+      "sha256": "2d5bc94682acea3c118ad9c61e4c2aa5730279d1ebc4a08cb31f9ef06d33387a"
+    },
+    {
+      "file": "adn/gdt/GDTSDK.unionNormal.4.701.1571.aar",
+      "bytes": 2314738,
+      "sha256": "a7952f288ae9c957910ddb7a1bf11adf731170be1097d619116e6a8516bc3666"
+    },
+    {
+      "file": "adn/baidu/Baidu_MobAds_SDK_v9.4603.aar",
+      "bytes": 2560015,
+      "sha256": "c8a11bf30c9d961d7497b3ffc45002fdca64ea1a29066359175e8cde6675656d"
+    },
+    {
+      "file": "adn/ks/kssdk-ad-5.7.20.1.aar",
+      "bytes": 3757502,
+      "sha256": "35a85d926917d20bb19264037552b59a4e1b9d4863e87b64d2707bc027857b6b"
+    },
+    {
+      "file": "gromore/whiteList.txt",
+      "bytes": 3325,
+      "sha256": "18a34f9b579683c8bfa316e955b8298585a3700c5b031a6788a453f17d0220ae"
+    }
+  ]
+}

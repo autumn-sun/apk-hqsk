@@ -7,6 +7,7 @@ import android.util.AttributeSet;
 import android.widget.ImageView;
 
 /** Clip the bitmap itself, consistently in hardware rendering and host-side previews. */
+@android.annotation.SuppressLint("AppCompatCustomView") // Recipe UI uses the framework theme, not AppCompat.
 public final class RoundedImageView extends ImageView {
     private final Path clip = new Path();
     private float radius;

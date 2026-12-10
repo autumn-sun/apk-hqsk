@@ -4,6 +4,89 @@
 
 Android 显示版本为 `1.00.10`，在原生「我的」页面展示。内部版本号为 `10010`。
 
+## 原生页面布局
+
+页面逻辑继续按功能集中在 `feature/recipe/{home,category,health,profile,search,detail,collection,history,shopping,agreement}`，固定结构位于 Android 标准资源目录 `app/src/main/res/layout/`：
+
+- `recipe_screen_*.xml`：四个 Tab 及搜索、详情、收藏、历史、购物清单页面。
+- `recipe_header_*.xml`、`recipe_toolbar.xml`、`recipe_search_bar.xml`：公共页头、列表头、标题栏和搜索组件。
+- `recipe_item_*.xml`、`recipe_grid_row.xml`：标签、菜单、菜谱卡片、购物项、食材及制作步骤等重复项目。
+- `recipe_health_*.xml`：按需加载并缓存的饮食、BMI、饮水面板。
+- `activity_main.xml`、`launch_screen.xml`、`recipe_agreement.xml`：入口容器、自定义启动页和协议 WebView 外壳。
+
+布局、间距、字体和背景在 XML / `values/recipe_styles.xml` / `drawable/recipe_*` 中配置；Screen 类绑定数据、注册交互及保存状态，`RecipeUi` 仅负责公共组件的数据和状态绑定。首次首页在后台读取菜谱期间先创建固定结构，数据完成后填充列表。列表适配器在添加列表头之后安装，确保空态能正确切换。首页及购物筛选标签使用横向 RecyclerView 复用可见项；分类保留分组、预览及手动展开全部标签。四个根页面仍缓存，二级页面仍隐藏底部 Tab，协议继续通过 WebView 加载。
+
+## GroMore 广告初始化
+
+GroMore AppId 为 `5944950`，与业务 AppId `6007` 分开配置。使用官方压缩包的本地 AAR：融合 SDK `7.9.2.3`，优量汇 `4.701.1571` / Adapter `4.701.1571.1`，快手 `5.7.20.1` / Adapter `5.7.20.1.1`，百度 `9.4603` / Adapter `9.4603.1`。SDK 文件、校验清单和依赖说明集中于 `app/libs/ads/`；初始化代码集中于 `ads/config`、`ads/core`、`ads/gromore`、`ads/privacy`。
+
+普通入口在同意协议后启动；有 `channel` 的入口沿用已有放行逻辑。SDK 与 OAID → getconfig → 埋点初始化 → 风控流程并行启动，不等 OAID，也不根据风控通过/失败来决定是否初始化。`JsjApplication` 创建服务时不调用 SDK 的 init/start。SDK 每进程启动一次，Activity 重建或新的链接参数不会重复启动。
+
+SDK 入口存在同步执行部分，实测曾占用主线程约 2.4–2.6 秒。`startup/LaunchFirstFrame` 先让轻量自定义启动页提交首帧，再调度已获隐私放行的启动任务；SDK 入口不再直接阻塞 `MainActivity.onCreate()`。Android 10 以上使用硬件帧提交回调，Android 9 / 软件绘制在 draw 回调结束后投递执行；不添加固定延时。首帧前的新链接替换待处理入口，取消隐私放行时清除待执行任务，Activity 销毁时取消回调。SDK 仍在主线程调用；先提交 OAID/业务任务和本地内容读取，再进入 SDK 同步调用（Android 9 为兼容荣耀 OAID 保留 SDK 先行），初始化不等待 OAID 或风控结果。SDK 的线程要求见 [官方初始化说明](https://www.csjplatform.com/supportcenter/27616)。OAID 日志包括 `startup.oaid.fetch.start`（发起）、`startup.oaid.worker.queue`（后台排队）、`startup.oaid.provider.return`（数据源返回）及 `startup.oaid.fetch.finish`（业务结果发布，包含线程名）。现代荣耀通过 `oaid-request` 线程直接读取官方 SDK，完成结果直接驱动配置请求，不再经过开源库的主线程回调适配。`startup.oaid.status` 是完成结果，不是开始获取；旧版 `library.callback / main.queue` 日志不再使用。
+
+启动画面为：系统 icon 启动屏 → 自定义启动页 → 原生首页。日志 `application.create.services.ready`、`activity.create.begin`、`launch.first.draw`、`launch.first.frame.committed`（硬件提交）或 `launch.first.draw.dispatched`（旧版/软件路径），可区分应用初始化与启动页首帧。Android 12 以上记录 `system.splash.policy=system-managed`，系统启动屏采用默认退出行为。已移除之前为了计时注册的 `setOnExitAnimationListener` 及 `system.splash.exit.callback / system.splash.removed` 日志：该接口会接管退出、触发启动屏视图向应用窗口交接，SDK 同步工作可能推迟交接回调，存在二次闪现的嫌疑。应用不再手动接收和移除系统启动屏副本，也不设置额外退出动画。帧提交不等于屏幕已经呈现；这些日志不能作为系统 icon 的准确退出时间，不能包含用户点击到进程开始前的全部系统时间。机制见 [Android 启动屏说明](https://developer.android.com/develop/ui/views/launch/splash-screen) 和 [帧提交回调说明](https://developer.android.com/reference/android/view/ViewTreeObserver#registerFrameCommitCallback(java.lang.Runnable))。
+
+荣耀 `ads-identifier:1.0.2.301` 内部绑定服务后只等 2 秒，普通 `bindService` 的连接回调需要主线程。如果先读取 OAID、马上在主线程启动广告 SDK，2 秒内部期限可能被 SDK 的同步入口占满，返回 `Advertising identifier info is null`；加长本项目外层超时不能修复厂商内部的 2 秒超时。`oaid/OaidServiceContext` 在 Android 10 以上通过公开的 Executor 版 `bindService`，把服务连接回调交给专用后台执行器；执行器与等待结果的请求线程独立，并保持进程生命周期，不拦截 Binder 协议，也不修改厂商 SDK。Android 9 没有此公开 API，保留 SDK 入口先返回再发起 OAID 的旧顺序。之前只调整服务连接仍不够：Android_CN_OAID 的 `HonorImpl` 会将厂商结果强制 post 到主线程，本项目旧 OAID 客户端也要求主线程完成；SDK 的同步调用仍会让配置和风控排到后面。现在 `oaid/HonorOaidSource` 使用该开源库原本依赖的荣耀官方 `AdvertisingIdClient` 公共 API，同样校验空值、全零值和限制跟踪状态，在后台同步获得厂商结果；旧荣耀的华为服务保留原厂商路由。`HonorOaidClient` 负责后台发布、独立后台 10 秒超时、取消和去重；不会等待主线程交付结果。失败仍以空 OAID 驱动业务请求，不增加权限、不使用替代 ID。荣耀 SDK 版本显式固定为原有的 `1.0.2.301`。
+
+回归测试保留原开源适配器作为反例：即使服务连接已转到后台，旧适配器仍须主线程交付结果。新的完整链路测试使用真实荣耀 SDK、模拟远端 Binder 服务和内存 HTTP 服务，故意让 SDK 的同步入口占住主线程、不运行主 Looper，验证 OAID → getconfig（appId=6007、真实返回 OAID）→ 风控 → 事件上报仍可在后台完成，SDK 此时尚未成功；限制广告跟踪时则验证空 OAID 参数及后续流程。Android 9 没有公开的 Executor 版 bindService，继续采用前述 SDK 入口先返回的兼容顺序；当前荣耀 Android 14 链路可独立并行。最终首页显示仍需要主线程及原有放行条件，后台风控提前完成不代表可以在 SDK 同步占用主线程时绘制首页。
+
+启动页须同时满足：原生内容准备完成、当前入口的风控有结果、SDK 已就绪或额外等待超时。**5 秒从风控结束开始计时**；如果 SDK 早已成功则无需再等，SDK 提前成功也须等风控结果。风控失败同样算有结果，事件上报的网络响应不阻塞此处。SDK 未返回或失败会在风控结束后最多等待 5 秒；超时只放行启动页，不将 SDK 状态改成成功。页面重建保留等待截止时间，旧入口的晚返回不放行新入口。
+
+`AdSdkStartup.completion()` 只提供结果观察，不触发初始化。Android 10 以上在进入 SDK 同步 API 前注册门禁监听，让风控即使先在后台完成也能即时记录完成时间；SDK 调用返回后再处理 UI 通知时，仍使用原截止时间。测试额外模拟风控在 SDK 同步调用中完成、主线程随后继续占用 3 秒，验证剩余等待是 2 秒，避免重新开始 5 秒。
+
+主线程检查放行条件时，也会用 `CompletableFuture.getNow` 核对当前任务已完成的结果，不阻塞等待、不使用旧入口结果；因此首页构造完成时无需再等待已完成任务的主线程通知。兜底截止时间根据风控 Future 完成时记录的时间计算，通知排队不会重新开始 5 秒。主线程繁忙仍可能延后实际执行超时回调和绘制，这不是整个应用启动总耗时的 5 秒上限。
+
+业务启动开屏接在 `MainActivity.continueAfterStartup()` 中、隐藏启动页之前，根据 `AppServices.risk.result`、`AppServices.adSdk.isReady()` 和万能配置决定加载/展示，Debug 的手动展示 Demo 见下文。四家依赖已就位，下游广告源的 AppId、代码位及流量配置由 GroMore 后台配置，客户端使用万能配置下发的 GroMore 聚合代码位。
+
+广告代码位统一读取万能配置业务对象的 `config.adConfig`，`config` 同时兼容 JSON 对象和 JSON 字符串。后台可配置的 `config` JSON 示例（保留已有业务字段）：
+
+```json
+{
+  "1": "10000",
+  "adConfig": {
+    "enabled": true,
+    "placements": {
+      "launchSplash": { "enabled": true, "type": "splash", "codeId": "105007996" },
+      "homeInterstitial": { "enabled": true, "type": "interstitial", "codeId": "105011512" },
+      "rewardVideo": { "enabled": true, "type": "reward", "codeId": "105010461" },
+      "homeFeed": { "enabled": true, "type": "feed", "codeId": "105009592" }
+    }
+  }
+}
+```
+
+`ads/config/RemoteAdConfig` 解析为不可变快照，`AdConfigStore` 保存当前进程配置。`StartupConfigLoader` 在风控消费者取得响应前发布快照，并按入口轮次拒绝旧响应覆盖。缺失、错误或关闭的配置不会沿用旧广告位；开启字段省略时默认开启，但必须有有效的数字代码位。SDK AppId 仍由客户端配置。
+
+正式启动开屏在 `ads/splash/LaunchSplashController`。首页内容、风控和 SDK 门禁就绪后，仅风控通过、SDK 实际 READY 且 `launchSplash` 可用时加载广告。使用无内边距全屏 XML 容器，SDK 渲染成功后展示，关闭后进入已准备好的首页。开屏加载/渲染最多等待 8 秒，展示调用超过 10 秒未收到展示回调也会放行首页；这两个计时与风控后等待 SDK 的原 5 秒规则独立。Debug 失败时在首页上弹出原始错误原因，Release 直接进入首页。配置缺失、风控失败或 SDK 未就绪时跳过开屏。Activity 重建不会重复请求已经尝试的启动开屏，销毁、迟到回调、后台完成后回前台均由控制器处理。临时 Demo 共用下发代码位，仍仅在 Debug 中允许手动绕过风控。
+
+`privacy/GromorePrivacyController` 不阻塞等待 OAID，读取时若本项目 OAID 尚未完成则提供空值，完成后提供已有结果；允许 SDK 使用 OAID。电话、应用列表、定位、Wi-Fi 信息、AndroidID、录音、消息及外部存储访问由隐私控制器关闭。沿用不申请电话、存储等危险权限的做法，未开启查询全部应用和粗略定位权限。广告下载开启通知，声明通知及请求安装 APK 权限，授权和安装确认由 SDK 与系统流程处理；详细文件和网络配置见 `app/libs/ads/README.md`。
+
+Debug 日志统一用 `tag:yuyong`：`[广告/初始化] sdk.init / sdk.start / sdk.state` 显示初始化与回调（含失败码和原因），`[启动/页面] launch.gate` 显示风控完成、等待、超时和放行。`adSdk.state()` 保留真实的 `NOT_STARTED / STARTING / READY / FAILED`，可供后续广告模块查询。READY 表示 `TTAdSdk` 已就绪，不代表四家广告源都已初始化或有广告填充；各广告源由 GroMore 按后台配置与广告加载流程调度，无需应用分别重复初始化。生产 Release 关闭本项目调试日志；第三方 SDK 自身的日志 Tag 由其控制。
+
+本地编译和单元测试验证配置适配、一次启动、回调失败与启动等待时序；不请求真实广告服务。SDK 真正启动成功及四家广告填充仍需后续运行真机，通过回调和广告代码位验证。
+
+启动耗时诊断同样用 `tag:yuyong`：`startup.dispatch` 分别记录 SDK 启动调用、业务启动调用及首页开始准备前的同步耗时；`content.create` 记录首页 View 构造和挂载；`content.storage.queue` 记录存储队列等待，`content.storage` 分别记录本地文件读取、菜谱解析、数据库读取、用户状态解析；`content.ui.queue` 记录数据加载完成后等待主线程执行的时间，`content.bind` 记录首页创建及就绪通知。阶段日志包含实际耗时 `stageMs` 和本线程 CPU 时间 `stageCpuMs`，队列日志包含 `queueMs`。`launch.gate` 的 `startup-waiting` 明确列出 `contentReady / riskReady / sdkReady / sdkWaitExpired`；只有 `wait-sdk-after-risk` 表示开启了 SDK 等待计时，内容未就绪不会单独开启这个计时。日志仅用于定位，不改变启动放行规则。
+
+`launch.gate` 的 `sdk-callback / risk-callback queueMs` 区分任务完成和主线程处理通知的间隔；`sdk-ready-from-completed-result` 表示放行检查直接读到已完成结果。`home.first.predraw` 测量放行到下一次准备绘制的间隔，不代表 GPU 已渲染或屏幕已显示。
+
+2026-12-10 两次最新冷启动日志：OAID 均成功，菜谱解析分别约 657 / 651 毫秒；SDK 同步入口约 2572 / 2501 毫秒；内容结果等待主线程约 2774 / 2887 毫秒；首页构造约 1371 / 1447 毫秒；SDK READY 到门禁处理通知约 3948 / 3273 毫秒。流程开始到放行约 7.83 / 7.36 秒，均未触发兜底；阶段并行或互相包含，不能累加。对同进程重建首页进行主线程 CPU 采样，热点包括 `HomeScreen.createFilters` 一次创建 52 个标签，以及首次测量、布局、绘制；这是重建时的采样，不能视为完整冷启动各调用耗时的精确分解。此次修正完成结果被排队通知拖延的问题，SDK 同步开销和页面布局绘制成本仍然存在。
+
+2026-12-10 解析性能排查：数据文件为 276,614 字节、99 道菜谱、616 个步骤，其中 595 个步骤图片有效。原构造过程反复进行 99 次 ID 正则校验及 694 次图片路径正则校验。现在用等价的 ASCII 字符校验代替重复正则编译，已校验 ID 拼出的封面路径、以及与本地预期值完全一致的步骤路径直接拼接原图片域名；所有原路径限制保留。增加 `catalog.parse.json.decode` 和 `catalog.parse.models.build` 两个子阶段，避免把 JSON 解码、对象构建和运行环境开销统称为解析。
+
+同一荣耀手机上的独立 Android DEX 基准（无 APK 安装、无 SDK 初始化）中，原代码 JSON 解码约 3 毫秒、对象构建约 18–20 毫秒、再次完整解析约 21–23 毫秒；优化后对象构建约 2.6 毫秒、完整解析约 5.2 毫秒。这是独立进程对照，不能当作真实应用冷启动已经达到此耗时。原应用进程内重建首页曾测得约 1.2 秒，菜谱线程 CPU 采样显示明显的 ART 解释执行/方法信息处理成本，正则调用链约占四分之一；调用链占比有重叠，不能相加。后续同 APK 的代理对照见下文；不能只归因于文件大小或声称已消除全部延迟。
+
+2026-12-10 SDK 冷启动排查：用户两次最新启动从 Activity 创建到首页绘制前约 5.31 / 5.44 秒，首帧提交约 298 / 299 毫秒，SDK 同步调用约 3356 / 3282 毫秒，首页数据绑定约 113 / 118 毫秒，均未触发 SDK 兜底。`simpleperf` 对已安装 Debug APK 的冷启动主线程采样，热点落在 `TTAdSdk.start` 的厂商内部初始化链，进程同时加载了 `code_cache/startup_agents/*-agent.so` 及 `.studio/instruments-*.jar`。
+
+在同一手机、同一已安装 APK、相同的系统默认启动屏退出策略下，对调试代理做 A/B/A 对照：先正常启动（A），再临时移开代理缓存启动（B），恢复缓存后再次启动（A）。SDK 同步调用分别约 3206 / 1981 / 3083 毫秒；从 Activity 创建到首页绘制前分别约 5.20 / 3.29 / 5.05 秒。确认 Android Studio 启动代理是这轮耗时的重要影响因素；这些单机样本不能当作 Release 包耗时，也不能证明代理之外没有开销。对照后已恢复代理文件，未清除业务数据、未重新打包安装、未改变 SDK 主线程调用约定。官方也说明 [Debug 包有性能成本](https://developer.android.com/studio/profile/index.html)。评估启动性能需记录是否为 IDE 调试/热更新环境，不能把 IDE 环境的时间全部算作业务逻辑回归。
+
+`sdk.invoke.config.built / sdk.invoke.init.return / sdk.invoke.start.return` 分别记录配置构建、`TTAdSdk.init` 和 `TTAdSdk.start` 同步调用的墙钟与本线程 CPU 时间。`sdk.start.callback` 记录从 start 调用到回调的总耗时和回调线程，该时间包含同步调用阶段及异步工作，不能与 `start.return` 相加。计时不改变 SDK 初始化、隐私或启动页放行规则。
+
+## 临时广告展示 Demo（Debug）
+
+`devDebug` / `prodDebug` 进入原生首页后显示可拖动的“广告 Demo”悬浮按钮，选择开屏 `105007996`、插屏 `105011512`、激励视频 `105010461` 或信息流 `105009592`，手动加载后自动展示。失败弹窗显示阶段、错误码、原始原因并支持复制；日志为 `tag:yuyong` 的 `[广告/Demo]`。
+
+按用户确认，仅这个 Demo 绕过风控，仍要求 SDK 真实就绪；不改变全局风控结果和业务启动逻辑。代码集中在 `src/debug/java/gc/cp/jsj/ads/demo/`，按配置、会话、SDK 类型、展示 UI 分包。Release 不包含测试 Activity、四个代码位或风险绕过逻辑，也不申请系统悬浮窗权限。详细行为、超时和后续移除步骤见该目录的 README。
+
 ## Scheme 链接入口
 
 支持 `gc.cp.jsj://open`，例如：

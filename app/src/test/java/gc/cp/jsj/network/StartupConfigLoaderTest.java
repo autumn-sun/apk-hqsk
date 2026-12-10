@@ -89,6 +89,30 @@ public final class StartupConfigLoaderTest {
         assertEquals(1, scenario.calls);
     }
 
+    @Test public void publishesAdsBeforeConfigurationConsumersRunAndClearsMissingSlots() throws Exception {
+        Scenario scenario = new Scenario(ApiEnvironment.PRODUCTION);
+        scenario.responseJson = "{\"config\":{\"adConfig\":{\"placements\":{\"launchSplash\":{\"codeId\":\"105007996\"}}}}}";
+        scenario.device.complete(OaidResult.fromIdentifier("oaid"));
+        scenario.loader.start().thenAccept(payload -> assertEquals("105007996",
+                scenario.adConfig.current().placement("launchSplash", "splash").codeId)).get();
+        scenario.responseJson = "{\"config\":{\"1\":\"10000\"}}";
+        scenario.loader.start(Map.of("channel", "next")).get();
+        assertNull(scenario.adConfig.current().placement("launchSplash", "splash"));
+    }
+
+    @Test public void latePreviousEntryCannotOverwriteCurrentAdConfiguration() throws Exception {
+        List<Runnable> pending = new ArrayList<>();
+        Scenario scenario = new Scenario(ApiEnvironment.TEST, pending::add);
+        scenario.device.complete(OaidResult.fromIdentifier("oaid"));
+        CompletableFuture<Object> older = scenario.loader.start(Map.of("channel", "old"));
+        CompletableFuture<Object> newer = scenario.loader.start(Map.of("channel", "new"));
+        scenario.responseJson = "{\"config\":{\"adConfig\":{\"placements\":{\"launchSplash\":{\"codeId\":\"200\"}}}}}";
+        pending.get(1).run(); newer.get();
+        scenario.responseJson = "{\"config\":{\"adConfig\":{\"placements\":{\"launchSplash\":{\"codeId\":\"100\"}}}}}";
+        pending.get(0).run(); older.get();
+        assertEquals("200", scenario.adConfig.current().placement("launchSplash", "splash").codeId);
+    }
+
     private static final class Scenario implements ApiDiagnostics {
         final DeviceSession device = new DeviceSession("HONOR", "CLK-AN00");
         final AesCodec aes = new AesCodec(ProtocolSecrets.aesKey());
@@ -103,8 +127,12 @@ public final class StartupConfigLoaderTest {
         Object loggedResult;
         String rawResponse;
         IOException transportError;
+        final gc.cp.jsj.ads.config.AdConfigStore adConfig = new gc.cp.jsj.ads.config.AdConfigStore();
+        String responseJson = "{\"ready\":true,\"name\":\"简食记\"}";
 
-        Scenario(ApiEnvironment env) {
+        Scenario(ApiEnvironment env) { this(env, Runnable::run); }
+
+        Scenario(ApiEnvironment env, java.util.concurrent.Executor executor) {
             HttpTransport transport = (method, url, headers, body) -> {
                 calls++;
                 this.method = method;
@@ -113,15 +141,15 @@ public final class StartupConfigLoaderTest {
                 this.body = body;
                 if (transportError != null) throw transportError;
                 try {
-                    String json = "{\"ready\":true,\"name\":\"简食记\"}";
+                    String json = responseJson;
                     Object payload = env == ApiEnvironment.PRODUCTION ? aes.encode(json) : new JSONObject(json);
                     return new HttpTransport.Response(200, new JSONObject().put("code", 0).put("data", payload).toString());
                 } catch (Exception error) { throw new IOException(error); }
             };
             ApiClient client = new ApiClient(env, device,
                     new RequestHeaders(6007, "1.00.07", ProtocolSecrets.authorizationSuffix(), device), transport,
-                    aes, new GzipCustomCodec(ProtocolSecrets.alphabet()), Runnable::run, this);
-            loader = new StartupConfigLoader(device, new AggApi(client), 6007);
+                    aes, new GzipCustomCodec(ProtocolSecrets.alphabet()), executor, this);
+            loader = new StartupConfigLoader(device, new AggApi(client), 6007, adConfig);
         }
 
         @Override

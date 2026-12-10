@@ -3,6 +3,7 @@ package gc.cp.jsj.feature.recipe;
 import gc.cp.jsj.feature.recipe.data.repository.RecipeCatalog;
 import gc.cp.jsj.feature.recipe.data.model.Recipe;
 import gc.cp.jsj.feature.recipe.data.remote.RecipeImageUrls;
+import gc.cp.jsj.feature.recipe.common.util.RecipeIdentifiers;
 import org.json.JSONObject;
 import org.junit.Test;
 import java.nio.file.*;
@@ -58,5 +59,21 @@ public final class RecipeCatalogTest {
         assertFalse(RecipeImageUrls.allowed("http://static.yuyongcompany.com/app/recipe/app-common-v10001/images/x.webp"));
         assertFalse(RecipeImageUrls.allowed("https://other.example/images/x.webp"));
         assertFalse(RecipeImageUrls.allowed(RecipeImageUrls.BASE_URL + "images/%2e%2e/secret.webp"));
+    }
+    @Test public void identifierOptimizationPreservesTheExactAsciiAllowlist() {
+        Random random = new Random(6007);
+        String alphabet = "aZ09_-/%. ?\\\n\r中é\u0000";
+        List<String> values = new ArrayList<>(List.of("", "a", "a-b_C09", "../x", "x\n", "images/x", "x.webp"));
+        for (int i = 0; i < 1000; i++) {
+            StringBuilder value = new StringBuilder();
+            for (int j = random.nextInt(18); j > 0; j--) value.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            values.add(value.toString());
+        }
+        assertFalse(RecipeIdentifiers.valid(null));
+        for (String value : values) {
+            assertEquals(value.matches("[a-zA-Z0-9_-]+"), RecipeIdentifiers.valid(value));
+            String path = "images/" + value + ".webp";
+            assertEquals(path.matches("images/[a-zA-Z0-9_-]+\\.webp"), !RecipeImageUrls.resolve(path).isEmpty());
+        }
     }
 }

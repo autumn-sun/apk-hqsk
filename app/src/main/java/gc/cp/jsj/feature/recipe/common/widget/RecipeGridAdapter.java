@@ -25,15 +25,7 @@ public final class RecipeGridAdapter extends BaseAdapter {
     @Override public View getView(int position, View recycled, ViewGroup parent) {
         LinearLayout row;
         if (recycled instanceof LinearLayout) row = (LinearLayout) recycled;
-        else {
-            row = ui.row(); row.setGravity(Gravity.TOP);
-            for (int i = 0; i < 2; i++) {
-                View card = LayoutInflater.from(ui.context).inflate(R.layout.recipe_grid_card, row, false);
-                LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, -2, 1);
-                if (i == 0) size.rightMargin = ui.dp(6); else size.leftMargin = ui.dp(6);
-                row.addView(card, size); card.setFocusable(true); card.setElevation(ui.dp(1));
-            }
-        }
+        else row = (LinearLayout) LayoutInflater.from(ui.context).inflate(R.layout.recipe_grid_row, parent, false);
         for (int i = 0; i < 2; i++) {
             View card = row.getChildAt(i); int index = position * 2 + i;
             card.setVisibility(index < recipes.size() ? View.VISIBLE : View.INVISIBLE);

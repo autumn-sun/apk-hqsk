@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="12dp"
+    android:background="@drawable/recipe_card">
+    <CheckBox
+        android:layout_width="44dp"
+        android:layout_height="48dp"
+        android:buttonTint="@color/recipe_accent"
+        android:id="@+id/recipe_shopping_check" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_weight="1">
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            style="@style/RecipeText"
+            android:textSize="15sp"
+            android:id="@+id/recipe_shopping_name" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            style="@style/RecipeText"
+            android:textColor="@color/recipe_muted"
+            android:layout_marginTop="6dp"
+            android:textSize="12sp"
+            android:id="@+id/recipe_shopping_label" />
+    </LinearLayout>
+    <ImageButton
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:src="@drawable/ic_recipe_delete"
+        android:contentDescription="@string/recipe_delete"
+        android:padding="12dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:id="@+id/recipe_shopping_delete" />
+</LinearLayout>

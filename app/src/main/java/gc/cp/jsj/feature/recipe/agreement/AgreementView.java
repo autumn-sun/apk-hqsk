@@ -21,13 +21,11 @@ public final class AgreementView extends LinearLayout {
     public AgreementView(Context context, boolean privacy, Bundle state, Runnable back) {
         super(context); this.privacy = privacy; ui = new RecipeUi(context); setOrientation(VERTICAL);
         setBackgroundColor(0xffffffff);
-        addView(ui.toolbar(privacy ? R.string.privacy_policy : R.string.user_agreement, back));
-        loading = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal); addView(loading, new LayoutParams(-1, ui.dp(3)));
-        frame = new FrameLayout(context); addView(frame, new LayoutParams(-1, 0, 1));
-        error = ui.column(); error.setGravity(android.view.Gravity.CENTER); ui.padded(error);
-        error.setBackgroundColor(android.graphics.Color.WHITE); error.addView(ui.text(R.string.recipe_agreement_error, 16, false));
-        error.addView(ui.button(R.string.reload, this::load));
-        createWeb(); frame.addView(error, new FrameLayout.LayoutParams(-1, -1)); error.setVisibility(GONE);
+        android.view.LayoutInflater.from(context).inflate(R.layout.recipe_agreement, this, true);
+        ui.bindToolbar(findViewById(R.id.recipe_toolbar), privacy ? R.string.privacy_policy : R.string.user_agreement, back);
+        loading = findViewById(R.id.recipe_agreement_progress); frame = findViewById(R.id.recipe_agreement_content);
+        error = findViewById(R.id.recipe_agreement_error); findViewById(R.id.recipe_agreement_retry).setOnClickListener(v -> load());
+        createWeb();
         if (state == null || web.restoreState(state) == null || !AgreementLinks.allowed(android.net.Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) load();
     }
     @android.annotation.SuppressLint("SetJavaScriptEnabled")

@@ -7,7 +7,8 @@ import android.view.ViewGroup;
 /** Wrapping tags with real horizontal and vertical gaps, including large font sizes. */
 public final class FlowLayout extends ViewGroup {
     private final int gap;
-    public FlowLayout(Context context) { super(context); gap = Math.round(10 * getResources().getDisplayMetrics().density); }
+    public FlowLayout(Context context) { this(context, null); }
+    public FlowLayout(Context context, android.util.AttributeSet attributes) { super(context, attributes); gap = Math.round(10 * getResources().getDisplayMetrics().density); }
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec), available = Math.max(0, width - getPaddingLeft() - getPaddingRight());
         int x = 0, y = getPaddingTop(), line = 0;

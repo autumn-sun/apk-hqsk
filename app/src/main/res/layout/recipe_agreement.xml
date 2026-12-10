@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <include layout="@layout/recipe_toolbar" />
+    <ProgressBar
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:id="@+id/recipe_agreement_progress" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:id="@+id/recipe_agreement_content">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:padding="16dp"
+            android:background="@android:color/white"
+            android:visibility="gone"
+            android:id="@+id/recipe_agreement_error">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                style="@style/RecipeText"
+                android:gravity="center"
+                android:text="@string/recipe_agreement_error"
+                android:textSize="16sp" />
+            <Button
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/reload"
+                style="@style/RecipeButton"
+                android:layout_marginTop="16dp"
+                android:id="@+id/recipe_agreement_retry" />
+        </LinearLayout>
+    </FrameLayout>
+</merge>

@@ -19,8 +19,9 @@ public abstract class RecipeScreen extends LinearLayout {
         super(context); this.data = data; this.navigator = navigator; this.images = images;
         this.state = state == null ? new Bundle() : state; ui = new RecipeUi(context); setOrientation(VERTICAL);
     }
+    protected void inflate(int layout) { android.view.LayoutInflater.from(getContext()).inflate(layout, this, true); }
     protected FrameLayout header(int title, boolean back) {
-        FrameLayout toolbar = ui.toolbar(title, back ? navigator::back : null); addView(toolbar); return toolbar;
+        FrameLayout toolbar = findViewById(R.id.recipe_toolbar); ui.bindToolbar(toolbar, title, back ? navigator::back : null); return toolbar;
     }
     protected void saveLibrary() { data.save(error -> ui.toast(R.string.recipe_save_error)); }
     protected void restoreScroll(ScrollView scroll) { scroll.post(() -> scroll.scrollTo(0, state.getInt("scroll"))); }

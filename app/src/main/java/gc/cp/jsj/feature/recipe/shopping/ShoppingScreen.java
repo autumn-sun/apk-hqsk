@@ -17,56 +17,35 @@ public final class ShoppingScreen extends RecipeScreen {
     private final Spinner category;
     private final TextView count;
     private final ListView list;
-    private final LinearLayout filters;
+    private final RecipeTagAdapter filters;
     private final ItemsAdapter adapter = new ItemsAdapter();
     private List<ShoppingItem> visible = Collections.emptyList();
     private final String[] categories;
     private int selectedFilter;
     public ShoppingScreen(Context context, RecipeRepository data, RecipeNavigator navigator, RecipeImageLoader images, Bundle state) {
-        super(context, data, navigator, images, state); header(R.string.recipe_shopping, true);
+        super(context, data, navigator, images, state); inflate(R.layout.recipe_screen_shopping); header(R.string.recipe_shopping, true);
         categories = getResources().getStringArray(R.array.recipe_shopping_categories);
         selectedFilter = Math.max(0, Math.min(categories.length, this.state.getInt("filter")));
-        LinearLayout top = ui.column(); top.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), 0);
-        LinearLayout form = ui.card();
-        input = new EditText(context); input.setSingleLine(true); input.setTextSize(15); input.setHint(R.string.recipe_shopping_hint);
-        input.setBackground(ui.background(ui.color(R.color.recipe_paper))); input.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-        input.setText(this.state.getString("draft", "")); form.addView(input);
-        LinearLayout controls = ui.row(); category = new Spinner(context);
-        ArrayAdapter<String> choices = new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, categories) {
-            @Override public View getView(int position, View recycled, ViewGroup parent) {
-                TextView value = recycled instanceof TextView ? (TextView) recycled : ui.text("", 14, false);
-                value.setText(getItem(position)); value.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12)); return value;
-            }
-        };
-        category.setAdapter(choices); category.setBackground(ui.background(ui.color(R.color.recipe_paper)));
+        input = findViewById(R.id.recipe_shopping_input); input.setText(this.state.getString("draft", ""));
+        category = findViewById(R.id.recipe_shopping_category);
+        category.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, categories));
         category.setSelection(Math.max(0, Math.min(categories.length - 1, this.state.getInt("category"))));
-        controls.addView(category, new LayoutParams(0, ui.dp(48), 1));
-        Button add = ui.button(R.string.recipe_shopping_add, () -> {
+        findViewById(R.id.recipe_shopping_add).setSelected(true);
+        findViewById(R.id.recipe_shopping_add).setOnClickListener(v -> {
             if (input.getText().toString().trim().isEmpty()) { ui.toast(R.string.recipe_shopping_invalid); return; }
             data.library.addShopping(input.getText().toString(), categories[category.getSelectedItemPosition()]); input.setText(""); saveLibrary(); refresh();
-        }); ui.select(add, true); LayoutParams addSize = new LayoutParams(ui.dp(88), ui.dp(48)); addSize.leftMargin = ui.dp(12); controls.addView(add, addSize);
-        ui.add(form, controls, 12); top.addView(form); filters = ui.column(); ui.add(top, filters, 18);
-        count = ui.muted("", 12); ui.add(top, count, 14); addView(top);
-        FrameLayout frame = new FrameLayout(context); list = new ListView(context); list.setAdapter(adapter);
-        list.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(24)); list.setClipToPadding(false); list.setVerticalScrollBarEnabled(false);
-        list.setDivider(new android.graphics.drawable.ColorDrawable(ui.color(R.color.recipe_paper))); list.setDividerHeight(ui.dp(12));
-        TextView empty = ui.muted(context.getText(R.string.recipe_shopping_empty), 14); empty.setGravity(Gravity.CENTER); empty.setPadding(ui.dp(24), 0, ui.dp(24), 0);
-        frame.addView(list, new FrameLayout.LayoutParams(-1, -1)); frame.addView(empty, new FrameLayout.LayoutParams(-1, -1)); list.setEmptyView(empty);
-        addView(frame, new LayoutParams(-1, 0, 1));
-        LinearLayout actions = ui.row(); actions.setBackgroundColor(0xffffffff); actions.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-        actions.addView(ui.button(R.string.recipe_shopping_completed, () -> { data.library.clearCompleted(); saveLibrary(); refresh(); }), new LayoutParams(0, ui.dp(48), 1));
-        Button save = ui.button(R.string.recipe_shopping_save, () -> data.save(() -> ui.toast(R.string.recipe_saved), error -> ui.toast(R.string.recipe_save_error))); ui.select(save, true);
-        LayoutParams saveSize = new LayoutParams(0, ui.dp(48), 1); saveSize.leftMargin = ui.dp(12); actions.addView(save, saveSize); addView(actions);
-        renderFilters(); refresh(); list.post(() -> list.setSelectionFromTop(this.state.getInt("list_position"), this.state.getInt("list_offset")));
+        });
+        List<String> labels = new ArrayList<>(); labels.add(context.getString(R.string.recipe_all)); Collections.addAll(labels, categories);
+        androidx.recyclerview.widget.RecyclerView filterList = findViewById(R.id.recipe_shopping_filters);
+        filters = new RecipeTagAdapter(filterList, labels, selectedFilter, this::selectFilter); filterList.scrollToPosition(selectedFilter);
+        findViewById(R.id.recipe_shopping_save).setSelected(true);
+        count = findViewById(R.id.recipe_shopping_count); list = findViewById(R.id.recipe_list); list.setAdapter(adapter);
+        TextView empty = findViewById(R.id.recipe_list_empty); empty.setText(R.string.recipe_shopping_empty); list.setEmptyView(empty);
+        findViewById(R.id.recipe_shopping_completed).setOnClickListener(v -> { data.library.clearCompleted(); saveLibrary(); refresh(); });
+        findViewById(R.id.recipe_shopping_save).setOnClickListener(v -> data.save(() -> ui.toast(R.string.recipe_saved), error -> ui.toast(R.string.recipe_save_error)));
+        refresh(); list.post(() -> list.setSelectionFromTop(this.state.getInt("list_position"), this.state.getInt("list_offset")));
     }
-    private void renderFilters() {
-        filters.removeAllViews(); LinearLayout row = ui.row();
-        for (int i = 0; i <= categories.length; i++) {
-            final int index = i; String label = i == 0 ? getContext().getString(R.string.recipe_all) : categories[i - 1];
-            row.addView(ui.chip(label, selectedFilter == i, () -> { selectedFilter = index; renderFilters(); refresh(); }));
-        }
-        filters.addView(ui.chips(row));
-    }
+    private void selectFilter(int index) { selectedFilter = index; filters.select(index); refresh(); list.setSelection(0); }
     private void refresh() {
         List<ShoppingItem> all = data.library.shopping(); int completed = 0; List<ShoppingItem> filtered = new ArrayList<>();
         for (ShoppingItem item : all) {
@@ -80,23 +59,20 @@ public final class ShoppingScreen extends RecipeScreen {
         @Override public ShoppingItem getItem(int position) { return visible.get(position); }
         @Override public long getItemId(int position) { return position; }
         private final class Holder {
-            final LinearLayout row = ui.row(), description = ui.column();
-            final CheckBox box = new CheckBox(getContext());
-            final TextView name = ui.text("", 15, false), categoryLabel = ui.muted("", 12);
+            final View row;
+            final CheckBox box;
+            final TextView name, categoryLabel;
             String id;
-            Holder() {
-                row.setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(12)); row.setBackgroundResource(R.drawable.recipe_card);
-                box.setButtonTintList(android.content.res.ColorStateList.valueOf(ui.color(R.color.recipe_accent)));
-                box.setOnClickListener(v -> { data.library.toggleShopping(id); saveLibrary(); refresh(); }); row.addView(box, new LayoutParams(ui.dp(44), ui.dp(48)));
-                description.addView(name); ui.add(description, categoryLabel, 6); row.addView(description, new LayoutParams(0, -2, 1));
-                row.addView(ui.iconButton(R.drawable.ic_recipe_delete, R.string.recipe_delete, () -> {
-                    data.library.removeShopping(id); saveLibrary(); refresh();
-                }), new LayoutParams(ui.dp(44), ui.dp(44))); row.setTag(this);
+            Holder(ViewGroup parent) {
+                row = LayoutInflater.from(getContext()).inflate(R.layout.recipe_item_shopping, parent, false);
+                box = row.findViewById(R.id.recipe_shopping_check); name = row.findViewById(R.id.recipe_shopping_name); categoryLabel = row.findViewById(R.id.recipe_shopping_label);
+                box.setOnClickListener(v -> { data.library.toggleShopping(id); saveLibrary(); refresh(); });
+                row.findViewById(R.id.recipe_shopping_delete).setOnClickListener(v -> { data.library.removeShopping(id); saveLibrary(); refresh(); }); row.setTag(this);
             }
         }
         @Override public View getView(int position, View recycled, ViewGroup parent) {
             ShoppingItem item = getItem(position); Holder holder = recycled != null && recycled.getTag() instanceof Holder
-                    ? (Holder) recycled.getTag() : new Holder();
+                    ? (Holder) recycled.getTag() : new Holder(parent);
             holder.id = item.id(); holder.box.setChecked(item.completed()); holder.box.setContentDescription(item.text()); holder.name.setText(item.text());
             holder.categoryLabel.setText(item.category()); holder.name.setTextColor(ui.color(item.completed() ? R.color.recipe_muted : R.color.recipe_ink));
             int flags = holder.name.getPaintFlags(); holder.name.setPaintFlags(item.completed()

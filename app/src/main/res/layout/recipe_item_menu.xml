@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Framework ImageViews under AppTheme require android:tint; AppCompat is only an ad SDK dependency. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:minHeight="64dp"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="12dp"
+    android:background="?android:attr/selectableItemBackground"
+    android:focusable="true">
+    <FrameLayout
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/recipe_button">
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:tint="@color/recipe_accent"
+            android:importantForAccessibility="no"
+            android:id="@+id/recipe_menu_icon" />
+    </FrameLayout>
+    <TextView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        style="@style/RecipeText"
+        android:layout_weight="1"
+        android:layout_marginStart="14dp"
+        android:textSize="16sp"
+        android:id="@+id/recipe_menu_label" />
+    <ImageView
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:src="@drawable/ic_recipe_chevron"
+        android:tint="#B5B9B5"
+        android:importantForAccessibility="no" />
+</LinearLayout>

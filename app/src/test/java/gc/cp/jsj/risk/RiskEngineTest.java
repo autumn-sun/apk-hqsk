@@ -95,7 +95,15 @@ public final class RiskEngineTest {
         }
         assertEquals(15, RiskPackages.ALL.size());
         assertTrue(names.containsAll(RiskPackages.ALL));
-        assertFalse(Files.readString(path).contains("android.permission.QUERY_ALL_PACKAGES"));
+        NodeList permissions = manifest.getElementsByTagName("uses-permission");
+        for (int i = 0; i < permissions.getLength(); i++) {
+            Element permission = (Element) permissions.item(i);
+            if ("android.permission.QUERY_ALL_PACKAGES".equals(permission.getAttributeNS(
+                    "http://schemas.android.com/apk/res/android", "name"))) {
+                // A library removal marker prevents this permission from entering the merged app.
+                assertEquals("remove", permission.getAttributeNS("http://schemas.android.com/tools", "node"));
+            }
+        }
     }
 
     private static JSONObject config() throws Exception {
