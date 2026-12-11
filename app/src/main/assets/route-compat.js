@@ -4,7 +4,7 @@
 
     const origin = "https://static.yuyongcompany.com";
     const recipes = origin + "/app/recipe/app-common-v10001/";
-    const agreements = origin + "/app/public/html/shyuyong/";
+    const agreements = origin + "/app/public/html/srxh/";
     const routes = new Map([
         ["/pages/search/index", [recipes + "search.html", ["search"]]],
         ["/pages/detail/index", [recipes + "detail.html", ["id"]]],
@@ -29,6 +29,8 @@
         for (const name of allowedParams) {
             if (params.has(name)) destination.searchParams.set(name, params.get(name));
         }
+        destination.searchParams.set("appName", "味元重组");
+        destination.searchParams.set("appId", "5002");
         window.location.assign(destination.href);
     }
 
