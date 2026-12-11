@@ -2,7 +2,7 @@ package gc.cp.jsj.ads.config;
 
 import org.json.JSONObject;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** Immutable advertisement settings from the configurable JSON at getconfig.config.adConfig. */
@@ -23,13 +23,23 @@ public final class RemoteAdConfig {
 
     private RemoteAdConfig(boolean enabled, Map<String, Placement> placements) {
         this.enabled = enabled;
-        this.placements = Collections.unmodifiableMap(new HashMap<>(placements));
+        this.placements = Collections.unmodifiableMap(new LinkedHashMap<>(placements));
     }
+
+    /** Read-only configured entries, including disabled ones for diagnostic UIs. */
+    public Map<String, Placement> placements() { return placements; }
 
     public Placement placement(String scene, String expectedType) {
         Placement value = placements.get(scene);
         return enabled && value != null && value.enabled && value.codeId.matches("[0-9]+")
                 && (value.type.isEmpty() || expectedType.equals(value.type)) ? value : null;
+    }
+
+    /** This business scene must explicitly choose one supported full-screen format. */
+    public Placement tabSwitch() {
+        Placement value = placements.get("tabSwitch");
+        return enabled && value != null && value.enabled && value.codeId.matches("[0-9]+")
+                && ("interstitial".equals(value.type) || "reward".equals(value.type)) ? value : null;
     }
 
     public static RemoteAdConfig fromResponse(Object response) {
@@ -38,7 +48,7 @@ public final class RemoteAdConfig {
         JSONObject ads = config == null ? null : object(config.opt("adConfig"));
         if (ads == null) return EMPTY;
         JSONObject slots = object(ads.opt("placements"));
-        Map<String, Placement> placements = new HashMap<>();
+        Map<String, Placement> placements = new LinkedHashMap<>();
         if (slots != null) {
             for (java.util.Iterator<String> keys = slots.keys(); keys.hasNext();) {
                 String name = keys.next();

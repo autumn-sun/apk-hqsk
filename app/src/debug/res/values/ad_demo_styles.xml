@@ -1,0 +1,9 @@
+<resources>
+    <style name="AdDemoMenuText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#30261F</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+</resources>

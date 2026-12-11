@@ -88,9 +88,11 @@ public final class EventTracker {
     public CompletableFuture<Object> adTrack(Session session, JSONObject event) {
         try {
             JSONObject payload = baseParameters(session);
+            // Only the per-ad SDK snapshot may supply advId; Scheme parameters are not ad metadata.
+            payload.remove("advId");
             merge(payload, event);
             // These business mappings are intentionally not part of the Android ad contract yet.
-            for (String key : new String[]{"event", "sourceId", "adnId", "advId", "adPos", "flowId", "adType", "scene", "appPackage"}) {
+            for (String key : new String[]{"event", "sourceId", "adnId", "adPos", "flowId", "adType", "scene", "appPackage"}) {
                 payload.remove(key);
             }
             return api.reqAdTracking(new JSONArray().put(payload));

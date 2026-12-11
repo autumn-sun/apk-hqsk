@@ -38,18 +38,21 @@ public final class DemoAdSession implements AutoCloseable {
             request.load(new DemoAdRequest.Callback() {
                 private void post(Runnable action) { ui.execute(() -> { if (active()) action.run(); }); }
                 @Override public void loaded() { post(() -> {
-                    tracking.loaded(request.price(false));
+                    var metadata = request.metadata(false);
+                    tracking.loaded(metadata.ecpm(), metadata.sdkName());
                     if (state == State.LOADING) update(State.LOADED, "加载成功，等待缓存或渲染完成");
                 }); }
                 @Override public void rendering() { post(() -> presentationStarted = true); }
                 @Override public void ready() { post(() -> {
                     if (state != State.LOADING && state != State.LOADED) return;
-                    tracking.loaded(request.price(false));
+                    var metadata = request.metadata(false);
+                    tracking.loaded(metadata.ecpm(), metadata.sdkName());
                     cancelTimeout(); update(State.READY, "广告就绪"); tryShow();
                 }); }
                 @Override public void shown() { post(() -> {
                     if (state != State.SHOW_REQUESTED) return;
-                    tracking.shown(request.price(true));
+                    var metadata = request.metadata(true);
+                    tracking.shown(metadata.ecpm(), metadata.sdkName());
                     cancelTimeout(); update(State.SHOWING, "广告已展示");
                 }); }
                 @Override public void clicked() { post(() -> {
@@ -89,6 +92,7 @@ public final class DemoAdSession implements AutoCloseable {
     }
     private void fail(String stage, int code, String reason, boolean duringPresentation) {
         if (!active()) return;
+        if (duringPresentation) tracking.source(request.metadata(state == State.SHOWING).sdkName());
         tracking.failed(stage, code, reason, duringPresentation);
         cancelTimeout(); state = State.FAILED; release();
         observer.failure(stage, code, reason == null || reason.isBlank() ? "SDK 未提供具体原因" : reason);

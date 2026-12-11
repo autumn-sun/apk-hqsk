@@ -67,6 +67,43 @@ public class AdTrackerTest {
         assertFalse(event(2).getString("eventReason").contains("errCode"));
     }
 
+    @Test public void sourceComesFromSdkAndExposureOverridesCandidateWithoutBreakingDeduplication() throws Exception {
+        init(1,"id",Map.of("advId","2"));
+        var ad=tracker.newRequest("105007996","launchSplash",false);
+        ad.requested(); ad.loaded("120"," GDT "); ad.loaded("130","gdt");
+        ad.shown("150","ks"); ad.loaded("999","baidu"); ad.shown("999","baidu");
+        ad.clicked(); ad.clicked(); ad.source("honor"); ad.failed("播放",9,"failed",true);
+        assertEquals(Arrays.asList(1,2,3,4,5),types());
+        assertFalse(event(0).has("advId"));
+        assertEquals(6,event(1).getInt("advId"));
+        for(int i=2;i<5;i++) {
+            assertEquals(Integer.valueOf(10),event(i).get("advId"));
+            assertEquals(150,event(i).getInt("price"));
+        }
+    }
+
+    @Test public void unknownSourceDoesNotInheritPhoneBrandLinkOrAnotherAttempt() throws Exception {
+        init(1,"id",Map.of("advId","7"));
+        var first=tracker.newRequest("123","test",false);
+        first.requested(); first.loaded(null,"pangle"); first.shown(null,"custom-unsupported"); first.clicked(); first.close();
+        assertEquals(9,event(1).getInt("advId"));
+        assertFalse(event(2).has("advId")); assertFalse(event(3).has("advId"));
+        var retry=tracker.newRequest("123","test",false);
+        retry.requested(); retry.failed("加载",20005,"no ad selected",false);
+        assertFalse(event(4).has("advId")); assertFalse(event(5).has("advId"));
+    }
+
+    @Test public void disabledDetailsAndEarlyRenderErrorKeepSourceOnRemainingEvents() throws Exception {
+        init(0,"id",Collections.emptyMap());
+        var ad=tracker.newRequest("123","test",true);
+        ad.requested(); ad.loaded(null,"ylh"); ad.shown(null,"ylh"); ad.clicked();
+        assertEquals(Arrays.asList(3,4),types());
+        assertEquals(6,event(0).getInt("advId")); assertEquals(6,event(1).getInt("advId"));
+        var render=tracker.newRequest("456","test",true);
+        render.requested(); render.source("baidu"); render.failed("渲染",3,"render failed",true);
+        assertEquals(Arrays.asList(3,4,5),types()); assertEquals(7,event(2).getInt("advId"));
+    }
+
     @Test public void loadFailureOnlySettlesResponseAndRejectsLateRenderErrors() throws Exception {
         init(1,"id",Collections.emptyMap());
         var ad=tracker.newRequest("105007996","launchSplash",false);
@@ -164,5 +201,19 @@ public class AdTrackerTest {
         var ad=tracker.newRequest("123","launchSplash",false);
         ad.requested(); ad.loaded(null); ad.shown(null); ad.clicked(); ad.close();
         assertEquals(Arrays.asList(1,2,3,4),types()); assertEquals(4,failures.size());
+    }
+    @Test public void previewModeMarksAutomaticAndDemoAdEventsWithoutConfigOrAttributionCopies() throws Exception {
+        init(1,"id",Collections.emptyMap());
+        var preview=new AdTracker(fixture.tracker,()->0,failures::add,true);
+        var launch=preview.newRequest("123","launchSplash",false);
+        launch.requested(); launch.loaded(null); launch.shown(null); launch.clicked();
+        for(int i=0;i<4;i++) {
+            JSONObject extra=new JSONObject(event(i).getString("extra"));
+            assertTrue(extra.getBoolean("adPreview")); assertFalse(extra.has("adDemo"));
+            assertEquals(1,extra.length());
+        }
+        var demo=preview.newRequest("456","homeFeed",true); demo.requested();
+        JSONObject extra=new JSONObject(event(4).getString("extra"));
+        assertTrue(extra.getBoolean("adPreview")); assertTrue(extra.getBoolean("adDemo"));
     }
 }

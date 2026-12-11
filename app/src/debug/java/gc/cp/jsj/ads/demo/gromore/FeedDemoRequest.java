@@ -14,7 +14,8 @@ public final class FeedDemoRequest extends BaseDemoRequest {
     private TTFeedAd ad;
     private DemoImageLoader images;
     private boolean express;
-    public FeedDemoRequest(Activity activity, FrameLayout container) { super(activity, container, DemoAdFormat.FEED); }
+    public FeedDemoRequest(Activity activity, FrameLayout container) { this(activity, container, DemoAdFormat.FEED.scene); }
+    public FeedDemoRequest(Activity activity, FrameLayout container, String scene) { super(activity, container, DemoAdFormat.FEED, scene); }
     @Override public void load(Callback value) {
         callback = value;
         loader().loadFeedAd(slot(), new TTAdNative.FeedAdListener() {

@@ -6,6 +6,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 import com.bytedance.sdk.openadsdk.*;
 import com.bytedance.sdk.openadsdk.mediation.manager.MediationSplashManager;
+import com.bytedance.sdk.openadsdk.mediation.manager.MediationAdEcpmInfo;
 import gc.cp.jsj.support.TrackingFixture;
 import gc.cp.jsj.ads.tracking.AdTracker;
 import java.util.Collections;
@@ -60,6 +61,10 @@ public class LaunchSplashControllerTest {
         host = Robolectric.buildActivity(Activity.class).setup();
         root = new FrameLayout(host.get()); host.get().setContentView(root); view = new View(host.get());
         MediationSplashManager manager = proxy(MediationSplashManager.class, (name, args) -> {
+            if (name.equals("getBestEcpm") || name.equals("getShowEcpm")) return new MediationAdEcpmInfo() {
+                @Override public String getSdkName() { return name.equals("getShowEcpm") ? "gdt" : "pangle"; }
+                @Override public String getEcpm() { return "123"; }
+            };
             if (name.equals("destroy")) destroys++; return null;
         });
         ad = proxy(CSJSplashAd.class, (name,args) -> switch (name) {
@@ -74,7 +79,8 @@ public class LaunchSplashControllerTest {
         });
         SdkShadow.manager = proxy(TTAdManager.class, (name,args) -> name.equals("createAdNative") ? loader : null);
         request = new LaunchSplashController(host.get(), root, "123456789", true, error -> { completions++; failure = error; },
-                new AdTracker(tracking.tracker).newRequest("123456789", "launchSplash", false));
+                new AdTracker(tracking.tracker, () -> android.os.SystemClock.elapsedRealtime(), ignored -> {})
+                        .newRequest("123456789", "launchSplash", false));
         request.start(); draw();
     }
     private void draw() {
@@ -133,6 +139,8 @@ public class LaunchSplashControllerTest {
             var event=tracking.events.get(i).getJSONObject(0);
             assertEquals(i+1,event.getInt("eventType"));
             assertEquals("123456789",event.getString("adnCode"));
+            if (i == 0) assertFalse(event.has("advId"));
+            else assertEquals(i == 1 ? 9 : 6,event.getInt("advId"));
             assertFalse(event.has("extra"));
         }
     }
@@ -150,6 +158,7 @@ public class LaunchSplashControllerTest {
         events.onSplashRenderFail(ad,error(3,"render failed"));
         assertEquals(2,tracking.events.size());
         assertEquals(5,tracking.events.get(1).getJSONObject(0).getInt("eventType"));
+        assertEquals(9,tracking.events.get(1).getJSONObject(0).getInt("advId"));
     }
     @Test public void missingLoadCallbackTimesOutAsTwo() throws Exception {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8));

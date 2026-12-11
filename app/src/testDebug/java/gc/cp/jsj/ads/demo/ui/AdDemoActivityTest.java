@@ -36,8 +36,9 @@ public final class AdDemoActivityTest {
         static int creates;
         static int width, height;
         static FakeRequest last;
-        @Implementation protected static DemoAdRequest create(DemoAdFormat format, android.app.Activity activity, FrameLayout container) {
-            creates++; width = container.getWidth(); height = container.getHeight(); last = new FakeRequest(); return last;
+        static String selectedScene;
+        @Implementation protected static DemoAdRequest create(DemoAdFormat format, String scene, android.app.Activity activity, FrameLayout container) {
+            creates++; selectedScene = scene; width = container.getWidth(); height = container.getHeight(); last = new FakeRequest(); return last;
         }
     }
     public static final class FakeRequest implements DemoAdRequest {
@@ -49,7 +50,7 @@ public final class AdDemoActivityTest {
     private ActivityController<AdDemoActivity> controller;
     @Before public void reset() throws Exception {
         RequestsShadow.creates = 0; RequestsShadow.last = null;
-        services().adConfig.update(new org.json.JSONObject("{\"config\":{\"adConfig\":{\"placements\":{\"launchSplash\":{\"codeId\":\"105007996\",\"type\":\"splash\"},\"homeInterstitial\":{\"codeId\":\"105011512\",\"type\":\"interstitial\"},\"rewardVideo\":{\"codeId\":\"105010461\",\"type\":\"reward\"},\"homeFeed\":{\"codeId\":\"105009592\",\"type\":\"feed\"}}}}}"));
+        services().adConfig.update(new org.json.JSONObject("{\"config\":{\"adConfig\":{\"placements\":{\"launchSplash\":{\"codeId\":\"105007996\",\"type\":\"splash\"},\"tabSwitch\":{\"codeId\":\"105010461\",\"type\":\"reward\"}}}}}"));
     }
     @After public void close() { if (controller != null) controller.pause().stop().destroy(); }
     private AppServices services() { return ((JsjApplication) RuntimeEnvironment.getApplication()).services(); }
@@ -64,6 +65,18 @@ public final class AdDemoActivityTest {
         open(null); assertEquals(0, RequestsShadow.creates);
         TextView message = ShadowAlertDialog.getLatestAlertDialog().findViewById(android.R.id.message);
         assertTrue(message.getText().toString().contains("NOT_STARTED")); assertTrue(message.getText().toString().contains("-10000"));
+    }
+    @Test public void selectedSceneDeterminesActualFormatAndCodeRatherThanStaleIntentFormat() throws Exception {
+        services().adSdk.start();
+        services().adConfig.update(new org.json.JSONObject("{\"config\":{\"adConfig\":{\"placements\":{\"anotherReward\":{\"type\":\"reward\",\"codeId\":\"222\"}}}}}"));
+        Intent intent = new Intent(RuntimeEnvironment.getApplication(),AdDemoActivity.class)
+                .putExtra(AdDemoActivity.EXTRA_SCENE,"anotherReward").putExtra(AdDemoActivity.EXTRA_FORMAT,"SPLASH");
+        controller=Robolectric.buildActivity(AdDemoActivity.class,intent).create().start().resume().visible();
+        FrameLayout container=ReflectionHelpers.getField(controller.get(),"adContainer"); container.layout(0,0,1080,1500);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("anotherReward",RequestsShadow.selectedScene);
+        assertEquals("222",ReflectionHelpers.getField(controller.get(),"codeId"));
+        assertNull(ReflectionHelpers.getField(controller.get(),"splashLayout"));
     }
     @Test public void explicitlyAllowedDemoBypassDoesNotModifyFailedRiskResult() {
         services().adSdk.start();

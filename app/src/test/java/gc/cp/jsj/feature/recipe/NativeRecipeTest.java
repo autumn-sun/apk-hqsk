@@ -33,6 +33,7 @@ public final class NativeRecipeTest {
     private Activity activity;
     private RecipeMainView main;
     private final List<String> pages = new ArrayList<>();
+    private final List<Integer> tabChanges = new ArrayList<>();
 
     @Before public void setup() throws Exception {
         controller = Robolectric.buildActivity(Activity.class).setup(); activity = controller.get(); activity.setTheme(R.style.AppTheme);
@@ -43,7 +44,7 @@ public final class NativeRecipeTest {
         AtomicBoolean ready = new AtomicBoolean();
         var images = new gc.cp.jsj.feature.recipe.common.widget.RecipeImageLoader(
                 java.util.concurrent.Executors.newSingleThreadExecutor(), (url, size) -> null);
-        main = new RecipeMainView(activity, state, () -> ready.set(true), pages::add, images);
+        main = new RecipeMainView(activity, state, () -> ready.set(true), pages::add, images, tabChanges::add);
         activity.setContentView(main);
         long deadline = System.nanoTime() + 15_000_000_000L;
         while (!ready.get() && System.nanoTime() < deadline) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10); }
@@ -61,6 +62,15 @@ public final class NativeRecipeTest {
             tabs.getChildAt(i).performClick(); shadowOf(Looper.getMainLooper()).idle(); assertNull(find(main, v -> v instanceof WebView));
         }
         assertEquals("/recipe/profile", lastPage()); assertTrue(main.back()); assertEquals("/recipe/home", lastPage()); assertFalse(main.back());
+    }
+    @Test public void tabNotificationOnlyFiresForActualSwitchesNotDetailOrRepeatedSelection() {
+        LinearLayout tabs = main.findViewById(R.id.recipe_tabs);
+        assertTrue(tabChanges.isEmpty()); tabs.getChildAt(0).performClick(); assertTrue(tabChanges.isEmpty());
+        tabs.getChildAt(1).performClick(); tabs.getChildAt(1).performClick();
+        assertEquals(java.util.List.of(1),tabChanges);
+        main.open(new RecipeRoute(RecipeRoute.Page.DETAIL,"pasta")); main.back();
+        assertEquals(java.util.List.of(1),tabChanges);
+        tabs.getChildAt(2).performClick(); assertEquals(java.util.List.of(1,2),tabChanges);
     }
     @Test public void rootTabsReuseTheirExistingViewsAndKeepHomeFilters() {
         RecipeScreen home = (RecipeScreen) find(main, view -> view instanceof RecipeScreen);

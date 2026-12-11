@@ -92,7 +92,8 @@ public final class LaunchSplashController implements AutoCloseable {
                     deliver(() -> {
                         if (value == null) { fail("加载", -10004, "SDK 返回空开屏广告", false); return; }
                         if (!rendered) ad = value;
-                        tracking.loaded(GromoreAdMetadata.price(value::getMediationManager, false));
+                        var metadata = GromoreAdMetadata.read(value::getMediationManager, false);
+                        tracking.loaded(metadata.ecpm(), metadata.sdkName());
                     }, value);
                 }
                 @Override public void onSplashRenderSuccess(CSJSplashAd value) {
@@ -100,7 +101,8 @@ public final class LaunchSplashController implements AutoCloseable {
                     deliver(() -> {
                         ad = value;
                         if (ad == null) { fail("渲染", -10004, "SDK 返回空开屏广告", true); return; }
-                        tracking.loaded(GromoreAdMetadata.price(value::getMediationManager, false));
+                        var metadata = GromoreAdMetadata.read(value::getMediationManager, false);
+                        tracking.loaded(metadata.ecpm(), metadata.sdkName());
                         rendered = true; main.removeCallbacks(loadTimeout); showIfReady();
                     }, value);
                 }
@@ -151,7 +153,8 @@ public final class LaunchSplashController implements AutoCloseable {
                 @Override public void onSplashAdShow(CSJSplashAd value) {
                     deliver(() -> {
                         main.removeCallbacks(showTimeout);
-                        tracking.shown(GromoreAdMetadata.price(value::getMediationManager, true));
+                        var metadata = GromoreAdMetadata.read(value::getMediationManager, true);
+                        tracking.shown(metadata.ecpm(), metadata.sdkName());
                         AppLog.d(AppLog.Category.ADS_SPLASH, "splash.shown", "codeId=" + codeId);
                     }, value);
                 }
@@ -181,6 +184,9 @@ public final class LaunchSplashController implements AutoCloseable {
 
     private void fail(String stage, int code, String reason, boolean duringPresentation) {
         if (finished) return;
+        if (duringPresentation && ad != null) {
+            tracking.source(GromoreAdMetadata.read(ad::getMediationManager, false).sdkName());
+        }
         tracking.failed(stage, code, reason, duringPresentation);
         finish("开屏" + stage + "失败\n代码位：" + codeId + "\n错误码：" + code + "\n原因：" + reason);
     }

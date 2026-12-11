@@ -1,0 +1,92 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/ad_demo_menu_bg"
+    android:clipToOutline="true"
+    android:overScrollMode="never"
+    android:scrollbars="none">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="20dp"
+        android:orientation="vertical">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView style="@style/AdDemoMenuText"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="广告测试"
+                android:textSize="23sp"
+                android:textStyle="bold" />
+            <TextView android:id="@+id/ad_demo_picker_close"
+                style="@style/AdDemoMenuText"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/ad_demo_badge_bg"
+                android:gravity="center"
+                android:text="×"
+                android:textSize="28sp"
+                android:textColor="#9B6950"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="关闭广告测试菜单" />
+        </LinearLayout>
+        <TextView style="@style/AdDemoMenuText"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="18dp"
+            android:text="按广告位测试 · 仅手动测试绕过风控"
+            android:textColor="#927D6F"
+            android:textSize="12sp" />
+        <LinearLayout android:id="@+id/ad_demo_placement_rows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+        <TextView android:id="@+id/ad_demo_placements_empty"
+            style="@style/AdDemoMenuText"
+            android:layout_width="match_parent"
+            android:paddingTop="24dp"
+            android:paddingBottom="24dp"
+            android:text="暂无广告位配置"
+            android:textSize="14sp"
+            android:textColor="#927D6F"
+            android:gravity="center"
+            android:visibility="gone" />
+        <TextView style="@style/AdDemoMenuText"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="10dp"
+            android:text="调试工具"
+            android:textColor="#927D6F"
+            android:textSize="12sp" />
+        <LinearLayout android:id="@+id/ad_demo_official_tools"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="72dp"
+            android:background="@drawable/ad_demo_row_bg"
+            android:padding="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:clickable="true"
+            android:focusable="true">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView style="@style/AdDemoMenuText"
+                    android:text="GroMore 官方工具"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+                <TextView style="@style/AdDemoMenuText"
+                    android:layout_marginTop="6dp"
+                    android:text="广告预览、接入检查与逐代码位测试"
+                    android:textColor="#927D6F"
+                    android:textSize="11sp" />
+            </LinearLayout>
+            <TextView style="@style/AdDemoMenuText"
+                android:text="›" android:textSize="26sp" android:textColor="#C59575" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

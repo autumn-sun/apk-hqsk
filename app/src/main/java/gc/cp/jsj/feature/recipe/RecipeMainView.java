@@ -32,6 +32,7 @@ public final class RecipeMainView extends FrameLayout implements RecipeNavigator
     private final RecipeUi ui;
     private final Runnable ready;
     private final java.util.function.Consumer<String> pageChanged;
+    private final java.util.function.IntConsumer tabChanged;
     private final FrameLayout content;
     private final LinearLayout tabs;
     private final View tabDivider;
@@ -49,9 +50,18 @@ public final class RecipeMainView extends FrameLayout implements RecipeNavigator
     public RecipeMainView(Context context, Bundle restored, Runnable ready, java.util.function.Consumer<String> pageChanged) {
         this(context, restored, ready, pageChanged, new RecipeImageLoader(context));
     }
+    public RecipeMainView(Context context, Bundle restored, Runnable ready, java.util.function.Consumer<String> pageChanged,
+                          java.util.function.IntConsumer tabChanged) {
+        this(context, restored, ready, pageChanged, new RecipeImageLoader(context), tabChanged);
+    }
     RecipeMainView(Context context, Bundle restored, Runnable ready, java.util.function.Consumer<String> pageChanged,
                    RecipeImageLoader imageLoader) {
+        this(context, restored, ready, pageChanged, imageLoader, ignored -> {});
+    }
+    RecipeMainView(Context context, Bundle restored, Runnable ready, java.util.function.Consumer<String> pageChanged,
+                   RecipeImageLoader imageLoader, java.util.function.IntConsumer tabChanged) {
         super(context); ui = new RecipeUi(context); this.ready = ready; this.pageChanged = pageChanged; pendingState = restored;
+        this.tabChanged = tabChanged;
         setBackgroundColor(0xffffffff);
         tabStates = restored != null && restored.getBundle("tabs") != null ? new Bundle(restored.getBundle("tabs")) : new Bundle();
         selectedTab = restored == null ? 0 : Math.max(0, Math.min(3, restored.getInt("selected_tab")));
@@ -114,9 +124,11 @@ public final class RecipeMainView extends FrameLayout implements RecipeNavigator
     private void selectTab(int tab) {
         if (!loaded || closed) return;
         if (tab == selectedTab && routes.size() == 1) return;
+        boolean changed = tab != selectedTab;
         capture(); if (!routes.isEmpty()) tabStates.putBundle(TABS[selectedTab].name(), pageStates.get(0));
         selectedTab = tab; routes.clear(); pageStates.clear(); routes.add(new RecipeRoute(TABS[tab])); pageStates.add(tabStates.getBundle(TABS[tab].name()));
         showCurrent(); updateTabs();
+        if (changed) tabChanged.accept(tab);
     }
     @Override public void open(RecipeRoute route) {
         if (!loaded || closed || routes.size() >= 24) return;

@@ -19,8 +19,10 @@ import gc.cp.jsj.logging.AppLog;
 /** Disposable manual showcase. Never launched automatically and never updates the global risk result. */
 public final class AdDemoActivity extends Activity implements DemoAdSession.Observer {
     public static final String EXTRA_FORMAT = "demo_ad_format";
+    public static final String EXTRA_SCENE = "demo_ad_scene";
     private final Handler main = new Handler(Looper.getMainLooper());
     private DemoAdFormat format;
+    private String scene;
     private String codeId = "";
     private DemoAdSession session;
     private FrameLayout adContainer;
@@ -34,9 +36,18 @@ public final class AdDemoActivity extends Activity implements DemoAdSession.Obse
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        try { format = DemoAdFormat.valueOf(getIntent().getStringExtra(EXTRA_FORMAT)); }
+        try {
+            scene = getIntent().getStringExtra(EXTRA_SCENE);
+            if (scene == null || scene.isBlank()) {
+                format = DemoAdFormat.valueOf(getIntent().getStringExtra(EXTRA_FORMAT)); scene = format.scene;
+            } else {
+                var slot = AppServices.from(this).adConfig.current().placements().get(scene);
+                format = slot == null ? null : DemoAdFormat.fromType(scene, slot.type);
+                if (format == null) throw new IllegalArgumentException("Placement type unavailable");
+            }
+        }
         catch (RuntimeException error) { Toast.makeText(this, "广告类型无效", Toast.LENGTH_SHORT).show(); finish(); return; }
-        codeId = format.codeId(this);
+        codeId = format.codeId(this, scene);
         buildUi();
         if (state == null) {
             // A one-shot layout listener gives SDKs the actual container size rather than a 1px placeholder.
@@ -69,7 +80,8 @@ public final class AdDemoActivity extends Activity implements DemoAdSession.Obse
         }
         page.addView(text(format.label + "广告 Demo", 20));
         var risk = AppServices.from(this).risk.result;
-        page.addView(text("代码位：" + codeId + "\n仅此 Demo 绕过风控 · 当前结果：" + risk.status, 12));
+        page.addView(text("广告位：" + scene + " · " + format.label + "\n代码位：" + codeId
+                + "\n仅此 Demo 绕过风控 · 当前结果：" + risk.status, 12));
         LinearLayout controls = new LinearLayout(this);
         retry = new Button(this); retry.setText("重新加载"); retry.setOnClickListener(view -> load());
         Button back = new Button(this); back.setText("返回首页"); back.setOnClickListener(view -> finish());
@@ -98,14 +110,14 @@ public final class AdDemoActivity extends Activity implements DemoAdSession.Obse
             return;
         }
         log.setLength(0);
-        codeId = format.codeId(this);
+        codeId = format.codeId(this, scene);
         if (codeId.isEmpty()) {
-            failure("配置", -10009, "config.adConfig 未启用或未配置 " + format.scene); return;
+            failure("配置", -10009, "config.adConfig 未启用、类型已变化或未配置 " + scene); return;
         }
         try {
-            session = new DemoAdSession(DemoRequests.create(format, this, adContainer), main::post,
+            session = new DemoAdSession(DemoRequests.create(format, scene, this, adContainer), main::post,
                     (delay, action) -> { main.postDelayed(action, delay); return () -> main.removeCallbacks(action); }, this,
-                    AppServices.from(this).adTracker.newRequest(codeId, format.scene, true));
+                    AppServices.from(this).adTracker.newRequest(codeId, scene, true));
             session.start(); if (foreground) session.resume();
         } catch (RuntimeException | LinkageError error) { failure("请求", -10002, error.toString()); }
     }

@@ -1,0 +1,47 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="96dp"
+    android:layout_marginBottom="10dp"
+    android:padding="14dp"
+    android:orientation="vertical"
+    android:background="@drawable/ad_demo_row_bg"
+    android:clickable="true"
+    android:focusable="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/ad_demo_placement_name"
+            style="@style/AdDemoMenuText"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="12dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+        <TextView android:id="@+id/ad_demo_placement_type"
+            style="@style/AdDemoMenuText"
+            android:background="@drawable/ad_demo_badge_bg"
+            android:paddingLeft="9dp" android:paddingRight="9dp"
+            android:paddingTop="5dp" android:paddingBottom="5dp"
+            android:maxLines="1" android:ellipsize="end"
+            android:maxWidth="130dp"
+            android:textSize="11sp"
+            android:textColor="#BD632F" />
+    </LinearLayout>
+    <TextView android:id="@+id/ad_demo_placement_code"
+        style="@style/AdDemoMenuText"
+        android:layout_marginTop="8dp"
+        android:textSize="12sp"
+        android:maxLines="1" android:ellipsize="end"
+        android:textColor="#8D7868" />
+    <TextView android:id="@+id/ad_demo_placement_status"
+        style="@style/AdDemoMenuText"
+        android:layout_marginTop="5dp"
+        android:maxLines="2" android:ellipsize="end"
+        android:textSize="11sp"
+        android:textColor="#A08D7D" />
+</LinearLayout>

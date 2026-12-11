@@ -25,6 +25,8 @@ import gc.cp.jsj.startup.LaunchFirstFrame;
 import gc.cp.jsj.ads.config.AdSdkConfig;
 import gc.cp.jsj.ads.demo.AdDemoEntry;
 import gc.cp.jsj.ads.splash.LaunchSplashController;
+import gc.cp.jsj.ads.tabs.TabSwitchAdController;
+import gc.cp.jsj.ads.gromore.GromoreFullScreenRequest;
 
 /** Entry and consent coordination. Native recipe features live under feature/recipe. */
 public final class MainActivity extends Activity {
@@ -37,8 +39,9 @@ public final class MainActivity extends Activity {
     private long activityCreatedAt;
     private AdDemoEntry adDemo;
     private LaunchSplashController launchSplash;
+    private TabSwitchAdController tabAds;
     private AlertDialog splashErrorDialog;
-    private boolean splashAttempted, foreground;
+    private boolean splashAttempted, foreground, windowFocused, tabHomeEntered;
     private String currentRecipePage = "";
     private FrameLayout screen;
     private LinearLayout launchPanel;
@@ -55,6 +58,7 @@ public final class MainActivity extends Activity {
         AppLog.d(AppLog.Category.LAUNCH, "activity.create.begin", "recreated=" + (state != null));
         super.onCreate(state);
         splashAttempted = state != null && state.getBoolean("launch_splash_attempted", false);
+        tabHomeEntered = state != null && state.getBoolean("tab_ad_home_entered", false);
         // An exit listener transfers the system splash view into this window. Leave its removal
         // to the system so synchronous SDK work cannot delay that handoff just for a timing log.
         if (Build.VERSION.SDK_INT >= 31) AppLog.d(AppLog.Category.LAUNCH, "system.splash.policy", "system-managed");
@@ -78,6 +82,7 @@ public final class MainActivity extends Activity {
         continueStartup();
     }
     @Override protected void onNewIntent(Intent intent) {
+        if (tabAds != null) tabAds.cancel();
         if (launchSplash != null) { launchSplash.close(); launchSplash = null; hideLaunchScreen(); }
         super.onNewIntent(intent); setIntent(intent);
         launchSourcePackage = LaunchSourceResolver.resolve(this, true);
@@ -99,10 +104,23 @@ public final class MainActivity extends Activity {
             if (consentDialog == null || !consentDialog.isShowing()) showConsent(confirmingRefusal);
         }
     }
+    private void ensureTabAds(AppServices adServices) {
+        if (tabAds != null) return;
+        tabAds = new TabSwitchAdController(() -> adServices.adConfig.current().tabSwitch(),
+                () -> Boolean.TRUE.equals(adServices.risk.result.passed) && adServices.adSdk.isReady()
+                        && (schemeLaunchHandler.hasChannel() || getPreferences(MODE_PRIVATE).getBoolean(CONSENT_VERSION, false)),
+                slot -> GromoreFullScreenRequest.create(this, slot.type, slot.codeId),
+                adServices.adTracker, mainHandler::post, (delay, action) -> {
+                    mainHandler.postDelayed(action, delay); return () -> mainHandler.removeCallbacks(action);
+                }, detail -> AppLog.d(AppLog.Category.ADS_TABS, "tabAd.lifecycle", detail),
+                detail -> { if (BuildConfig.DEBUG && !isFinishing() && !isDestroyed()) Toast.makeText(this, detail, Toast.LENGTH_LONG).show(); },
+                tabHomeEntered);
+    }
     private void startPipelines() {
         if (isFinishing() || isDestroyed()) return;
         if (!schemeLaunchHandler.hasChannel() && !getPreferences(MODE_PRIVATE).getBoolean(CONSENT_VERSION, false)) return;
         AppServices services = AppServices.from(this);
+        ensureTabAds(services);
         OperationTimer dispatch = OperationTimer.start(AppLog.Category.LAUNCH, "startup.dispatch");
         // API 28 has no public executor-based bindService: preserve the known-working ordering there.
         var sdkResult = services.adSdk.completion();
@@ -168,7 +186,7 @@ public final class MainActivity extends Activity {
         OperationTimer creation = OperationTimer.start(AppLog.Category.LAUNCH, "content.create");
         launchProgress.setVisibility(View.VISIBLE);
         content = new RecipeMainView(this, restoredContentState, launchGate::contentReady,
-                this::onRecipePageChanged);
+                this::onRecipePageChanged, ignored -> tabAds.tabChanged());
         creation.mark("view.constructed");
         restoredContentState = null;
         content.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -177,6 +195,9 @@ public final class MainActivity extends Activity {
     }
     private void continueAfterStartup() {
         AppServices services = AppServices.from(this);
+        // Prefetch this first home attempt while the splash is covering the prepared content.
+        // Presentation stays blocked until hideLaunchScreen() and the Activity regains focus.
+        tabAds.enterHome();
         var placement = services.adConfig.current().placement("launchSplash", "splash");
         if (splashAttempted || !Boolean.TRUE.equals(services.risk.result.passed)
                 || !services.adSdk.isReady() || placement == null) {
@@ -188,11 +209,13 @@ public final class MainActivity extends Activity {
         launchSplash = new LaunchSplashController(this, screen, placement.codeId, foreground, error -> {
             launchSplash = null;
             if (isFinishing() || isDestroyed()) return;
-            hideLaunchScreen();
             if (BuildConfig.DEBUG && !error.isEmpty()) {
                 splashErrorDialog = new AlertDialog.Builder(this).setTitle("启动开屏加载失败")
-                        .setMessage(error).setPositiveButton("知道了", null).show();
+                        .setMessage(error).setPositiveButton("知道了", null).create();
+                splashErrorDialog.setOnDismissListener(dialog -> { splashErrorDialog = null; updateTabAdPresentation(); });
+                splashErrorDialog.show();
             }
+            hideLaunchScreen();
         }, services.adTracker.newRequest(placement.codeId, "launchSplash", false));
         launchSplash.start();
     }
@@ -211,11 +234,20 @@ public final class MainActivity extends Activity {
         if (adDemo == null) adDemo = AdDemoEntry.attach(this, screen);
         adDemo.setHomeVisible("/recipe/home".equals(currentRecipePage));
         applyInsets();
+        updateTabAdPresentation();
     }
     private void onRecipePageChanged(String path) {
         currentRecipePage = path;
         AppServices.from(this).tracker.setCurrentPage(path);
         if (adDemo != null) adDemo.setHomeVisible("/recipe/home".equals(path));
+        updateTabAdPresentation();
+    }
+    private void updateTabAdPresentation() {
+        if (tabAds == null) return;
+        boolean root = "/recipe/home".equals(currentRecipePage) || "/recipe/category".equals(currentRecipePage)
+                || "/recipe/health".equals(currentRecipePage) || "/recipe/profile".equals(currentRecipePage);
+        tabAds.setPresentationAllowed(foreground && windowFocused && root && launchPanel == null
+                && launchSplash == null && consentDialog == null && splashErrorDialog == null);
     }
     @SuppressWarnings("deprecation") private void configureInsets() {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
@@ -254,22 +286,27 @@ public final class MainActivity extends Activity {
         super.onResume(); foreground = true;
         if (content != null) content.onForeground();
         if (launchSplash != null) launchSplash.resume();
+        updateTabAdPresentation();
     }
     @Override protected void onPause() {
-        foreground = false; if (launchSplash != null) launchSplash.pause(); super.onPause();
+        foreground = false; updateTabAdPresentation();
+        if (launchSplash != null) launchSplash.pause(); super.onPause();
     }
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        windowFocused = hasFocus; updateTabAdPresentation();
         if (launchSplash != null) launchSplash.focusChanged(hasFocus);
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state); state.putString("launch_source_package", launchSourcePackage);
         state.putBoolean("launch_splash_attempted", splashAttempted);
+        state.putBoolean("tab_ad_home_entered", tabAds == null ? tabHomeEntered : tabAds.hasEnteredHome());
         state.putBoolean("confirming_refusal", confirmingRefusal);
         if (launchGate != null) state.putLong("sdk_wait_deadline", launchGate.sdkWaitDeadlineMillis());
         state.putBundle("recipe", content == null ? restoredContentState : content.saveState());
     }
     @Override protected void onDestroy() {
+        if (tabAds != null) tabAds.close();
         if (launchSplash != null) launchSplash.close();
         if (splashErrorDialog != null) splashErrorDialog.dismiss();
         if (launchFrame != null) launchFrame.close();

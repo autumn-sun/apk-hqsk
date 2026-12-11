@@ -1,25 +1,33 @@
 # 临时广告展示 Demo
 
+菜单额外提供“官方预览工具”。先将项目根目录 `gradle.properties` 的 `gromorePreview` 改为 true，同步 Gradle 并重新运行 Debug 包；再点击“官方预览工具”，选择“广告预览与接入检查”或“GroMore 逐代码位测试”。后台仍需申请“SDK预览工具加白”权限，并在官方工具中开启全局广告预览模式。开关默认 false；SDK 未 READY 时入口只显示状态，不自行初始化 SDK。
+
+官方工具来自配套 `tools-release.aar`，仅以 debugImplementation 引入；入口放在同级 `ads/preview/`，Release 不含工具代码或组件。预览开关关闭时，工具 Provider 也禁用。启用预览的调试构建中，本项目广告埋点 extra 标记 `{"adPreview":true}`；本 Demo 同时保留 `adDemo=true`。标记覆盖该测试构建的所有业务广告，即使工具内部的全局预览开关尚未开启。官方工具内部的测试请求不经过本项目 AdTracker。
+
 只属于 `devDebug` / `prodDebug`。`src/release` 只有同名空入口，正式版本不包含此目录、测试 Activity 或风控绕过。正式启动开屏位于 `src/main` 的 `ads/splash/`。
 
-进入原生首页后，右侧出现橙色“广告 Demo”按钮；可拖动调整位置。点击按钮选择一种类型，打开独立展示页并开始一次加载，广告就绪后自动展示。切换其他 Tab 或进入二级页面时隐藏入口。使用应用内 View，不申请系统悬浮窗权限。
+进入原生首页后，右下角、底部 Tab 上方出现橙色“广告 Demo”按钮；按实际 Tab 高度和系统 Insets 避让，可拖动调整位置。点击打开 Debug XML 布局的圆角底部卡片，菜单一行对应 `config.adConfig.placements` 中的一个位置，显示位置名称、广告类型标签、代码位和可用状态，并额外保留 GroMore 官方工具入口。每次打开重新读取当前配置，不再按固定广告类型生成多个按钮。切换其他 Tab 或进入二级页面时隐藏入口。使用应用内 View，不申请系统悬浮窗权限。
 
-| 类型 | GroMore 代码位 | SDK API |
+支持的 type 与 SDK API：
+
+| type | 显示类型 | SDK API |
 | --- | --- | --- |
-| 开屏 | 105007996 | `loadSplashAd`，等渲染成功再挂载 SDK 视图 |
-| 插屏 | 105011512 | 聚合统一接口 `loadFullScreenVideoAd` |
-| 激励视频 | 105010461 | `loadRewardVideoAd` |
-| 信息流 | 105009592 | `loadFeedAd`，支持模板和原生素材 |
+| splash | 开屏 | loadSplashAd，等渲染成功再挂载 SDK 视图 |
+| interstitial | 插屏 | loadFullScreenVideoAd |
+| reward | 激励视频 | loadRewardVideoAd |
+| feed | 信息流 | loadFeedAd，支持模板和原生素材 |
 
-表中 ID 仅为后端配置示例。运行时统一读取 `getconfig` 的 `config.adConfig.placements`，按顺序对应 `launchSplash`、`homeInterstitial`、`rewardVideo`、`homeFeed`。缺少配置或开关关闭时显示配置原因，不请求固定备用 ID。SDK AppId 沿用 `5944950`。
+菜单来自配置而非上表的固定行数。例如当前 `launchSplash` 和 `tabSwitch` 配成开屏和激励时，只出现这两个广告位和官方工具；后台增加其他受支持类型的位置会自动显示，包括多个同类型的位置。关闭、代码位无效或类型不支持的位置仍列出原因，点击不请求 SDK。总开关关闭时所有位置都不可请求；没有配置时显示空态，官方工具入口仍保留。只有标准 launchSplash 兼容省略 type。当前正式业务依旧只消费 launchSplash/tabSwitch，动态 Demo 菜单不会增加正式业务展示位置。
+
+选择位置后通过 EXTRA_SCENE 传入展示页，从当前配置确定实际类型，并将同一 scene 贯穿代码位读取、SDK 请求和 adPosName 埋点；不使用广告类型的默认场景替代。同类型多位置可以分别测试；页面内重试若类型已改变则提示返回重选，避免使用不匹配的代码位。SDK AppId 沿用 5944950。
 
 ## 结构
 
 - `AdDemoEntry`：首页悬浮按钮、拖动和类型选择。
-- `config/`：四个类型与配置场景的映射，代码位来自正式广告配置存储。
+- `config/`：广告类型及动态位置行模型，代码位来自正式广告配置存储。
 - `core/`：单次加载/展示的状态、前后台处理、重复回调保护、超时和释放。
-- `gromore/`：按四类分别封装官方 SDK 接口及监听器。
-- `ui/`：独立展示 Activity、错误详情、信息流原生视图及临时图片加载。
+- `gromore/`：开屏/信息流测试封装；插屏、激励委托 `src/main` 中的正式 SDK 实现。
+- `ui/`：AdDemoPicker 卡片菜单、独立展示 Activity、错误详情、信息流原生视图及临时图片加载；菜单、行和悬浮按钮布局位于 src/debug/res/layout/ad_demo_*.xml。
 
 ## 行为
 

@@ -5,6 +5,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class RemoteAdConfigTest {
+    @Test public void tabSceneRequiresExplicitSupportedFormatAndDoesNotUseOldPositions() throws Exception {
+        JSONObject slots = new JSONObject().put("homeInterstitial",new JSONObject().put("codeId","123").put("type","interstitial"));
+        JSONObject response = new JSONObject().put("config",new JSONObject().put("adConfig",new JSONObject().put("placements",slots)));
+        assertNull(RemoteAdConfig.fromResponse(response).tabSwitch());
+        JSONObject tab = new JSONObject().put("codeId","105011512"); slots.put("tabSwitch",tab);
+        for(String type : new String[]{"", "splash", "feed", "Reward"}) {
+            tab.put("type",type); assertNull(RemoteAdConfig.fromResponse(response).tabSwitch());
+        }
+        tab.put("type","interstitial"); assertEquals("105011512",RemoteAdConfig.fromResponse(response).tabSwitch().codeId);
+        tab.put("type","reward").put("codeId","105010461"); assertEquals("reward",RemoteAdConfig.fromResponse(response).tabSwitch().type);
+        tab.put("enabled",false); assertNull(RemoteAdConfig.fromResponse(response).tabSwitch());
+        tab.put("enabled",true).put("codeId","abc123"); assertNull(RemoteAdConfig.fromResponse(response).tabSwitch());
+    }
     private JSONObject payload() throws Exception {
         return new JSONObject("{\"config\":{\"1\":\"10000\",\"adConfig\":{\"placements\":{\"launchSplash\":{\"type\":\"splash\",\"codeId\":\"105007996\"}}}}}");
     }

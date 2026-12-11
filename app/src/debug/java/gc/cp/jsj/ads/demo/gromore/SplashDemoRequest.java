@@ -9,7 +9,8 @@ import gc.cp.jsj.ads.demo.config.DemoAdFormat;
 
 public final class SplashDemoRequest extends BaseDemoRequest {
     private CSJSplashAd ad;
-    public SplashDemoRequest(Activity activity, FrameLayout container) { super(activity, container, DemoAdFormat.SPLASH); }
+    public SplashDemoRequest(Activity activity, FrameLayout container) { this(activity, container, DemoAdFormat.SPLASH.scene); }
+    public SplashDemoRequest(Activity activity, FrameLayout container, String scene) { super(activity, container, DemoAdFormat.SPLASH, scene); }
     @Override public void load(Callback value) {
         callback = value;
         callback.note("开屏全屏容器尺寸：" + container.getWidth() + "×" + container.getHeight() + "px");

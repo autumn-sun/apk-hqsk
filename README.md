@@ -18,6 +18,12 @@ Android 显示版本为 `1.00.10`，在原生「我的」页面展示。内部�
 
 ## GroMore 广告初始化
 
+Debug 首页的广告 Demo 悬浮按钮默认位于右下角、Tab 上方并可拖动。选择菜单直接遍历 `config.adConfig.placements`，按位置显示名称、类型标签、代码位与状态，并额外提供 GroMore 官方工具；不存在的配置不生成固定按钮，关闭或无效配置显示原因且不发起广告请求。同类型多个位置分别使用各自的 scene/codeId 并据此埋点。弹窗、配置行和悬浮按钮使用 src/debug/res 下的独立 XML 布局。
+
+官方预览工具仅随 devDebug/prodDebug 引入：配套 `tools-release.aar` 使用 debugImplementation，`ads/preview/GromorePreviewEntry` 只存在于 src/debug。首页“广告 Demo”菜单新增“官方预览工具”，可选择广告预览/接入检查或 GroMore 逐代码位测试。先把根目录 gradle.properties 中的 `gromorePreview=false` 改为 true，同步 Gradle 并重新运行 Debug 包（命令行也可用 `-PgromorePreview=true`）。默认关闭预览，工具 Provider 随开关启用，关闭时不运行其后台初始化；SDK 未 READY 时禁止打开工具。后台需申请“SDK预览工具加白”，并在工具内部开启“全局广告预览模式”，详见 [官方预览文档](https://www.csjplatform.com/supportcenter/28563)。该开关不改变业务接口环境；prodDebug 仍使用生产业务接口。
+
+预览开关开启的调试构建，其业务广告埋点 extra 增加 `adPreview=true`，Demo 同时保留 adDemo 标识；官方工具内部发起的测试不经过业务 AdTracker。prodRelease 固定关闭预览，即使命令行开启属性也不引入工具 AAR、入口、Activity 或 Provider。没有将工具作为启动 SDK 成功的附加条件，不改变风控、首页或开屏放行规则。
+
 GroMore AppId 为 `5944950`，与业务 AppId `6007` 分开配置。使用官方压缩包的本地 AAR：融合 SDK `7.9.2.3`，优量汇 `4.701.1571` / Adapter `4.701.1571.1`，快手 `5.7.20.1` / Adapter `5.7.20.1.1`，百度 `9.4603` / Adapter `9.4603.1`。SDK 文件、校验清单和依赖说明集中于 `app/libs/ads/`；初始化代码集中于 `ads/config`、`ads/core`、`ads/gromore`、`ads/privacy`。
 
 普通入口在同意协议后启动；有 `channel` 的入口沿用已有放行逻辑。SDK 与 OAID → getconfig → 埋点初始化 → 风控流程并行启动，不等 OAID，也不根据风控通过/失败来决定是否初始化。`JsjApplication` 创建服务时不调用 SDK 的 init/start。SDK 每进程启动一次，Activity 重建或新的链接参数不会重复启动。
@@ -48,15 +54,17 @@ SDK 入口存在同步执行部分，实测曾占用主线程约 2.4–2.6 秒�
     "enabled": true,
     "placements": {
       "launchSplash": { "enabled": true, "type": "splash", "codeId": "105007996" },
-      "homeInterstitial": { "enabled": true, "type": "interstitial", "codeId": "105011512" },
-      "rewardVideo": { "enabled": true, "type": "reward", "codeId": "105010461" },
-      "homeFeed": { "enabled": true, "type": "feed", "codeId": "105009592" }
+      "tabSwitch": { "enabled": true, "type": "interstitial", "codeId": "105011512" }
     }
   }
 }
 ```
 
 `ads/config/RemoteAdConfig` 解析为不可变快照，`AdConfigStore` 保存当前进程配置。`StartupConfigLoader` 在风控消费者取得响应前发布快照，并按入口轮次拒绝旧响应覆盖。缺失、错误或关闭的配置不会沿用旧广告位；开启字段省略时默认开启，但必须有有效的数字代码位。SDK AppId 仍由客户端配置。
+
+正式业务只使用 `launchSplash` 和 `tabSwitch`，原 `homeInterstitial/rewardVideo/homeFeed` 不再作为业务配置读取。`tabSwitch.type` 必须明确填写 `interstitial` 或 `reward`，并使用相应类型的 GroMore 聚合代码位；例如切换为激励时填写 `"type":"reward","codeId":"105010461"`。`ads/tabs/TabSwitchAdController` 管理首页首次加载和后续实际 Tab 切换：启动门禁放行、首页内容准备好时先请求一次，可与开屏加载并行，但等开屏退出、应用在前台且四个根页面可见、窗口获得焦点后才展示。后续每次实际 Tab 切换请求一次，重复点击当前 Tab、进出二级页面不触发新请求。加载、缓存等待、等待开屏退出、调用展示和实际展示期间均视为忙碌，期间的切换直接忽略，不排队、不补播。关闭、失败、取消、超时后才允许下一次切换新建请求；加载/缓存最多 30 秒，调用展示后最多等曝光回调 10 秒，真正曝光后不使用该超时截断视频。Activity 重建不重复首页首次请求，销毁或新的 Scheme 入口取消旧请求并忽略迟到回调。
+
+Tab 广告同样要求隐私放行、风控通过和 SDK READY；不阻塞 Tab 页面切换，前后台恢复不额外新建广告请求。SDK 接口在 `ads/gromore/GromoreFullScreenRequest`、`GromoreInterstitialRequest`、`GromoreRewardRequest`，分别使用 `loadFullScreenVideoAd` 和 `loadRewardVideoAd`，与 Debug Demo 共用。沿用广告埋点 1～5、点击去重、advId/price；正式业务不加 adDemo 标记（启用官方预览的 Debug 构建仍带 adPreview）。失败写入 `tag:yuyong` 的 `[广告/Tab切换]` 日志；Debug 另给出 Toast 原因，Release 不弹提示。激励回调只记录，目前没有奖励发放或业务奖励条件。
 
 正式启动开屏在 `ads/splash/LaunchSplashController`。首页内容、风控和 SDK 门禁就绪后，仅风控通过、SDK 实际 READY 且 `launchSplash` 可用时加载广告。使用无内边距全屏 XML 容器，SDK 渲染成功后展示，关闭后进入已准备好的首页。开屏加载/渲染最多等待 8 秒，展示调用超过 10 秒未收到展示回调也会放行首页；这两个计时与风控后等待 SDK 的原 5 秒规则独立。Debug 失败时在首页上弹出原始错误原因，Release 直接进入首页。配置缺失、风控失败或 SDK 未就绪时跳过开屏。Activity 重建不会重复请求已经尝试的启动开屏，销毁、迟到回调、后台完成后回前台均由控制器处理。临时 Demo 共用下发代码位，仍仅在 Debug 中允许手动绕过风控。
 
@@ -169,6 +177,8 @@ adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.
 | prodRelease | 正式，Release | `./gradlew :app:assembleProdRelease` | `app/build/outputs/apk/prod/release/app-prod-release.apk` |
 
 prodRelease 已通过本地配置绑定正式签名，生成的 APK 无需再次手动签名。Android Gradle 保留了以 test 开头的 flavor 名称，因此测试 flavor 命名为 dev；devRelease 已禁用。两个 Debug 变体沿用相同包名和调试签名，安装时互相覆盖；环境缓存通过独立 key 隔离。
+
+prodRelease 开启 R8 代码裁剪、混淆和资源裁剪（`minifyEnabled` / `shrinkResources`）；Debug 不启用。广告 SDK 的 consumer rules 与 `app/ads-proguard-rules.pro` 共同保留动态加载入口，`app/src/release/res/raw/jsj_ads_keep.xml` 补充官方 GroMore 资源白名单和优量汇、百度插件使用的资源；升级 SDK 时需要一起核对。每次发布请连同 APK 保存 `app/build/outputs/mapping/prodRelease/mapping.txt`，用于还原崩溃堆栈。真机回归需覆盖 OAID、启动风控、开屏及其他广告的加载、展示和下载流程。
 
 环境在编译期固定，不从 storage 或运行时开关单独替换域名。`ApiEnvironment` 与 `ApiEndpoint` 一起决定域名、方法、路径、请求处理和响应处理；`prodDebug` 与 `prodRelease` 的协议相同，不能依据 `BuildConfig.DEBUG` 选择是否加密。
 
@@ -316,7 +326,7 @@ JSONObject base = services.tracker.initBaseParam();
 
 广告业务埋点由 `ads/tracking/AdTracker` 创建单轮 `AdTrackingContext`：1 请求、2 返回、3 实际曝光、4 实际点击、5 异常。1/2 沿用 tracker.js 的 event_switch 真值判断（建议配置数值 0/1），3/4/5 不受该开关限制。每次加载生成独立 exposureId/sessionId，冻结来源、页面和归因；请求、返回、曝光、点击、异常各最多上报一次。重复点击不重复上报；正常关闭和销毁不上报异常，迟到回调被忽略。请求/加载失败（含尚未加载成功时的超时）只上报返回失败（2），不报 5；明确进入渲染、尝试展示或播放后发生的失败/超时才上报异常（5）。仅等待缓存不算尝试曝光，渲染失败回调即使先于加载成功回调到达也只报 5，不补造返回失败。2/5 失败 eventResult=0，eventReason 为包含阶段、code 和原始报错信息的普通文本，不再封装旧的 errCode/errMsg JSON。2 的 adResponseTime 为请求耗时，4 为曝光到点击间隔，均为单调时钟毫秒。
 
-广告事件沿用 reqAdTracking 的测试明文/正式压缩编码协议，异步提交，不等待 HTTP 完成，也不因埋点失败改变广告展示。adnCode 始终是本次加载使用的聚合代码位，SDK eCPM 可用时原值上报 price，单位为分/千次曝光，不做除以 100 或 1000 的换算；例如 price=2500 表示 eCPM=25 元/千次曝光。暂不发送 sourceId/adnId/advId/adPos/flowId/adType/scene/appPackage。正式启动开屏不带 extra；临时 Demo 四种广告均带字符串 extra=`{"adDemo":true}`。SDK 内部自动上报保持 SDK 自身行为。Debug 使用 `tag:yuyong` 的 `[接口/广告埋点] adTracking` 检查地址、明文参数、编码请求体、返回结果及异常。
+广告事件沿用 reqAdTracking 的测试明文/正式压缩编码协议，异步提交，不等待 HTTP 完成，也不因埋点失败改变广告展示。adnCode 始终是本次加载使用的聚合代码位，SDK eCPM 可用时原值上报 price，单位为分/千次曝光，不做除以 100 或 1000 的换算；例如 price=2500 表示 eCPM=25 元/千次曝光。广告源名称映射后，以 JSON 数字上报 advId；加载阶段读取 getBestEcpm，曝光阶段改用 getShowEcpm，点击与后续异常沿用实际曝光来源。请求阶段尚无广告源、SDK 未返回或名称未知时不传 advId；不使用手机品牌或链接参数代替。映射保存在 `ads/tracking/AdSourceCode`：huawei=1、honor=2、xiaomi=3、oppo=4、vivo=5（厂商预留），ylh/gdt=6、baidu=7、pangle/csj=9、ks/kuaishou=10；8 暂不分配。正式启动开屏及四类 Demo 共用此规则。暂不发送 sourceId/adnId/adPos/flowId/adType/scene/appPackage。正式启动开屏不带 extra；临时 Demo 四种广告均带字符串 extra=`{"adDemo":true}`。SDK 内部自动上报保持 SDK 自身行为。Debug 使用 `tag:yuyong` 的 `[接口/广告埋点] adTracking` 检查地址、明文参数、编码请求体、返回结果及异常。
 
 来源包名由 `launch/LaunchSourceResolver` 尝试获取：Android 15+ 优先使用 ComponentCaller；首次启动在 Android 14+ 再尝试 getLaunchedFromPackage，然后尝试 getCallingPackage，最后从 android-app 格式的 getReferrer 取包名。getLaunchedFromPackage 也需要满足调用方身份共享等系统条件，并不保证返回值。再次拉起时在 setIntent 后同步读取本次 caller/referrer，不沿用初次启动的 getLaunchedFromPackage/getCallingPackage。来源随本轮埋点快照固定，旋转屏幕保留本次来源；无法获取时传空字符串，不用当前应用包名替代，也不信任链接里的 packageName 参数。来源变化而链接参数不变时，新建风控/埋点上下文，但复用当前配置请求。Referrer 可能被调用方伪造，仅用于来源统计，不能当作安全认证。无需新增权限。应用版本仍通过 appVer 上报。
 

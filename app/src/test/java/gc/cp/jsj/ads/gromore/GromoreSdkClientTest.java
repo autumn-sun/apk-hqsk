@@ -51,6 +51,8 @@ public final class GromoreSdkClientTest {
         assertTrue(SdkShadow.config.isUseMediation()); assertFalse(SdkShadow.config.isSupportMultiProcess());
         assertTrue(SdkShadow.config.isAllowShowNotify());
         assertNotNull(SdkShadow.config.getMediationConfig());
+        assertEquals(gc.cp.jsj.BuildConfig.DEBUG && gc.cp.jsj.BuildConfig.GROMORE_PREVIEW_ENABLED,
+                SdkShadow.config.getMediationConfig().isOpenAdnTest());
         assertEquals("", SdkShadow.config.getCustomController().getDevOaid());
         assertEquals(0, successes); assertNull(error);
     }

@@ -9,23 +9,24 @@ import org.json.JSONObject;
 /** One load and its callbacks. The first response, exposure, click and error are reported once. */
 public final class AdTrackingContext implements AutoCloseable {
     private final String codeId, positionName, exposureId, sessionId;
-    private final boolean demo, detailed;
+    private final boolean demo, preview, detailed;
     private final LongSupplier elapsed;
     private final Consumer<JSONObject> send;
     private boolean requested, responded, shown, clicked, failed, closed;
     private long requestedAt, shownAt;
     private BigDecimal price;
+    private Integer advId;
 
-    AdTrackingContext(String codeId, String positionName, boolean demo, boolean detailed,
+    AdTrackingContext(String codeId, String positionName, boolean demo, boolean preview, boolean detailed,
                       LongSupplier elapsed, Consumer<JSONObject> send) {
-        this.codeId = codeId; this.positionName = positionName; this.demo = demo; this.detailed = detailed;
+        this.codeId = codeId; this.positionName = positionName; this.demo = demo; this.preview = preview; this.detailed = detailed;
         this.elapsed = elapsed; this.send = send;
         exposureId = codeId + "-" + UUID.randomUUID();
         sessionId = positionName + "-" + UUID.randomUUID();
     }
 
     public static AdTrackingContext none() {
-        return new AdTrackingContext("", "", false, false, () -> 0, ignored -> {});
+        return new AdTrackingContext("", "", false, false, false, () -> 0, ignored -> {});
     }
 
     public synchronized void requested() {
@@ -35,17 +36,36 @@ public final class AdTrackingContext implements AutoCloseable {
     }
 
     public synchronized void loaded(String ecpm) {
-        if (!active()) return;
+        loaded(ecpm, null);
+    }
+
+    public synchronized void loaded(String ecpm, String sdkName) {
+        if (!active() || shown) return;
         updatePrice(ecpm);
+        source(sdkName);
         if (responded) return;
         responded = true;
         report(AdEventType.RESPONSE, 1, "", since(requestedAt));
     }
 
     public synchronized void shown(String ecpm) {
+        shown(ecpm, null);
+    }
+
+    public synchronized void shown(String ecpm, String sdkName) {
         if (!active() || shown) return;
-        loaded(ecpm); shown = true; shownAt = elapsed.getAsLong();
+        loaded(ecpm, sdkName);
+        // Exposure is authoritative; an unavailable source must not inherit a different candidate.
+        advId = AdSourceCode.fromSdkName(sdkName);
+        shown = true; shownAt = elapsed.getAsLong();
         report(AdEventType.SHOW, 1, "", since(requestedAt));
+    }
+
+    /** A render failure can provide a selected ad before its load callback arrives. */
+    public synchronized void source(String sdkName) {
+        if (!active() || shown) return;
+        Integer code = AdSourceCode.fromSdkName(sdkName);
+        if (code != null) advId = code;
     }
 
     public synchronized void clicked() {
@@ -81,7 +101,13 @@ public final class AdTrackingContext implements AutoCloseable {
                     .put("exposureId", exposureId).put("sessionId", sessionId)
                     .put("eventReason", reason).put("adResponseTime", duration).put("isCache", 0);
             if (price != null) event.put("price", price);
-            if (demo) event.put("extra", new JSONObject().put("adDemo", true).toString());
+            if (advId != null) event.put("advId", advId);
+            if (demo || preview) {
+                JSONObject extra = new JSONObject();
+                if (demo) extra.put("adDemo", true);
+                if (preview) extra.put("adPreview", true);
+                event.put("extra", extra.toString());
+            }
             send.accept(event);
         } catch (org.json.JSONException ignored) { /* Reporting must not change an ad's lifecycle. */ }
     }

@@ -42,6 +42,12 @@
       "file": "gromore/whiteList.txt",
       "bytes": 3325,
       "sha256": "18a34f9b579683c8bfa316e955b8298585a3700c5b031a6788a453f17d0220ae"
+    },
+    {
+      "file": "tools/tools-release.aar",
+      "bytes": 809731,
+      "sha256": "fb7513a508951daae9ae36616262f3d5e706e508d14d2fc2e8a99fbd217a12a5",
+      "scope": "debugImplementation only"
     }
   ]
 }

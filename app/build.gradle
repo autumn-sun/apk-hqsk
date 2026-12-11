@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+// Opt in separately from API environment and SDK logging. Release always overrides this to false.
+def gromorePreviewEnabled = providers.gradleProperty('gromorePreview')
+        .map { it.toBoolean() }.getOrElse(false)
+
 // Keep this package ID and its release signing selection together when changing apps.
 def appPackage = 'gc.cp.jsj'
 def signingPropertiesFile = rootProject.file('keystore.properties')
@@ -33,6 +37,7 @@ dependencies {
             'libs/ads/adn/gdt/GDTSDK.unionNormal.4.701.1571.aar',
             'libs/ads/adn/baidu/Baidu_MobAds_SDK_v9.4603.aar',
             'libs/ads/adn/ks/kssdk-ad-5.7.20.1.aar')
+    debugImplementation files('libs/ads/tools/tools-release.aar')
     implementation 'com.squareup.okhttp3:okhttp:3.12.1'
     // Jetifier adapts the supplied AARs' legacy Support references for current AGP.
     implementation 'androidx.appcompat:appcompat:1.7.1'
@@ -72,6 +77,7 @@ android {
         versionName = '1.00.10'
         buildConfigField 'int', 'BUSINESS_APP_ID', '6007'
         buildConfigField 'String', 'GROMORE_APP_ID', '"5944950"'
+        buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', 'false'
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
@@ -101,9 +107,14 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.release
+            buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', gromorePreviewEnabled.toString()
+            manifestPlaceholders.gromoreToolsEnabled = gromorePreviewEnabled.toString()
         }
         release {
             signingConfig = signingConfigs.release
+            buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', 'false'
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'ads-proguard-rules.pro'
         }
     }

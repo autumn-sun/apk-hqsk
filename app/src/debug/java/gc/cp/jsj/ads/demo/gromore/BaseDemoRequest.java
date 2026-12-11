@@ -9,6 +9,7 @@ import gc.cp.jsj.ads.demo.config.DemoAdFormat;
 import gc.cp.jsj.ads.demo.core.DemoAdRequest;
 import gc.cp.jsj.logging.AppLog;
 import gc.cp.jsj.ads.gromore.GromoreAdMetadata;
+import gc.cp.jsj.ads.core.AdMetadata;
 import java.util.List;
 
 /** Vendor cleanup also owns late callbacks, which must never revive a closed attempt. */
@@ -16,12 +17,16 @@ abstract class BaseDemoRequest implements DemoAdRequest {
     final Activity activity;
     final FrameLayout container;
     final DemoAdFormat format;
+    final String scene;
     final String codeId;
     Callback callback;
     volatile boolean disposed;
     BaseDemoRequest(Activity activity, FrameLayout container, DemoAdFormat format) {
+        this(activity, container, format, format.scene);
+    }
+    BaseDemoRequest(Activity activity, FrameLayout container, DemoAdFormat format, String scene) {
         this.activity = activity; this.container = container; this.format = format;
-        codeId = format.codeId(activity);
+        this.scene = scene; codeId = format.codeId(activity, scene);
     }
     TTAdNative loader() {
         TTAdNative value = TTAdSdk.getAdManager().createAdNative(activity);
@@ -29,7 +34,7 @@ abstract class BaseDemoRequest implements DemoAdRequest {
         return value;
     }
     AdSlot slot() {
-        if (codeId.isEmpty()) throw new IllegalStateException("config.adConfig 未启用或未配置 " + format.scene);
+        if (codeId.isEmpty()) throw new IllegalStateException("config.adConfig 未启用或未配置 " + scene);
         int width = Math.max(1, container.getWidth()), height = Math.max(1, container.getHeight());
         float density = activity.getResources().getDisplayMetrics().density;
         return new AdSlot.Builder().setCodeId(codeId).setAdCount(1)
@@ -49,7 +54,7 @@ abstract class BaseDemoRequest implements DemoAdRequest {
         }
     } }); }
     abstract MediationBaseManager manager();
-    @Override public String price(boolean showing) { return GromoreAdMetadata.price(this::manager, showing); }
+    @Override public AdMetadata metadata(boolean showing) { return GromoreAdMetadata.read(this::manager, showing); }
     void fail(String stage, int code, String reason) {
         reportFailure(stage, code, reason, false);
     }

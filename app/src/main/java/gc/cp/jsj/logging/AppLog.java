@@ -17,6 +17,7 @@ public final class AppLog {
         ADS_INIT("广告/初始化"),
         ADS_DEMO("广告/Demo"),
         ADS_SPLASH("广告/开屏"),
+        ADS_TABS("广告/Tab切换"),
         OAID("设备/OAID"),
         CONFIG_API("接口/万能配置"),
         EVENT_API("接口/事件埋点"),

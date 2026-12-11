@@ -11,9 +11,12 @@
 | `adn/gdt/` | `GDTSDK.unionNormal.4.701.1571.aar` |
 | `adn/baidu/` | `Baidu_MobAds_SDK_v9.4603.aar` |
 | `adn/ks/` | `kssdk-ad-5.7.20.1.aar` |
+| `tools/` | 同一官方压缩包中的 `tools-release.aar`，仅 `debugImplementation` 引入 |
 
 `app/build.gradle` 显式引入这七个 AAR。不要再添加同版本的 Maven SDK/Adapter，否则会重复类。
-未引入压缩包中的 Demo、测试工具或 Sigmob。七个 AAR 合计约 20.8 MiB，不代表最终 APK 增量。
+未引入压缩包中的官方 Demo 或 Sigmob。七个运行时 AAR 合计约 20.8 MiB，不代表最终 APK 增量；另有约 791 KiB 的官方预览工具 AAR，仅进入 devDebug/prodDebug，prodRelease 的依赖与 Manifest 均排除该工具。
+
+官方预览入口位于 `src/debug/java/gc/cp/jsj/ads/preview/GromorePreviewEntry`。根目录 `gradle.properties` 的 `gromorePreview=false` 为默认值；改为 true 后同步 Gradle 并重新运行 Debug 包，或构建时传 `-PgromorePreview=true`。Release 的 GROMORE_PREVIEW_ENABLED 始终为 false，即使传入该属性也不会开启。工具 Provider 随 Debug 预览开关启用，关闭时不启动其后台线程。工具只在 SDK READY 后手动打开；后台加白和工具内全局预览开关仍需按 [官方文档](https://www.csjplatform.com/supportcenter/28563) 设置。
 
 当前支持 `arm64-v8a`、`armeabi-v7a`。SDK 的旧 Support 引用通过根目录 `gradle.properties` 中的 AndroidX/Jetifier 配置转换，依赖 AppCompat、legacy-support-v4、RecyclerView 和既有 OkHttp。Jetifier 在 AGP 9 中有弃用提示，后续升级 AGP 10 前应更换为原生兼容 AndroidX 的官方 SDK 或使用官方支持的迁移方式。
 

@@ -25,7 +25,8 @@ public final class GromoreSdkClient implements AdSdkClient {
     @Override public void start(Callback callback) {
         OperationTimer invocation = OperationTimer.start(AppLog.Category.ADS_INIT, "sdk.invoke");
         AppLog.d(AppLog.Category.ADS_INIT, "sdk.init",
-                "appId=" + AdSdkConfig.APP_ID + " mediation=true sdk=" + TTAdSdk.SDK_VERSION_NAME);
+                "appId=" + AdSdkConfig.APP_ID + " mediation=true sdk=" + TTAdSdk.SDK_VERSION_NAME
+                        + " preview=" + BuildConfig.GROMORE_PREVIEW_ENABLED);
         TTAdConfig config = new TTAdConfig.Builder()
                 .appId(AdSdkConfig.APP_ID)
                 .appName(context.getString(R.string.app_name))
@@ -34,7 +35,8 @@ public final class GromoreSdkClient implements AdSdkClient {
                 .supportMultiProcess(AdSdkConfig.MULTI_PROCESS)
                 .allowShowNotify(AdSdkConfig.ALLOW_DOWNLOAD_NOTIFICATIONS)
                 .customController(new GromorePrivacyController(device))
-                .setMediationConfig(new MediationConfig.Builder().setHttps(true).build())
+                .setMediationConfig(new MediationConfig.Builder().setHttps(true)
+                        .setOpenAdnTest(BuildConfig.DEBUG && BuildConfig.GROMORE_PREVIEW_ENABLED).build())
                 .build();
         invocation.mark("config.built");
         boolean configured = TTAdSdk.init(context, config);
