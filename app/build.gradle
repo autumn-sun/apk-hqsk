@@ -3,7 +3,7 @@ plugins {
 }
 
 // Keep this package ID and its release signing selection together when changing apps.
-def appPackage = 'com.yy.hqsk'
+def appPackage = 'android.quickapp.Fingertip'
 def signingPropertiesFile = rootProject.file('keystore.properties')
 if (!signingPropertiesFile.isFile()) {
     throw new GradleException('Missing local keystore.properties; see keystore.properties.example.')
@@ -21,7 +21,7 @@ def signingValue = { String field ->
 }
 
 android {
-    namespace = 'com.yy.hqsk'
+    namespace = 'android.quickapp.Fingertip'
     compileSdk = 37
 
     defaultConfig {

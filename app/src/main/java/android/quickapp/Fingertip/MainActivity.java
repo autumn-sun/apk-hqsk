@@ -1,4 +1,4 @@
-package com.yy.hqsk;
+package android.quickapp.Fingertip;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -32,7 +32,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -45,7 +44,7 @@ public final class MainActivity extends Activity {
     private static final String HOST = "static.yuyongcompany.com";
     private static final String BASE_PATH = "/app/recipe/app-common-v10001/";
     private static final String BASE_URL = "https://" + HOST + BASE_PATH;
-    private static final String AGREEMENT_URL = "https://" + HOST + "/app/public/html/shyuyong/";
+    private static final String AGREEMENT_URL = "https://" + HOST + "/app/public/html/shyy/";
     private static final int PAPER = 0xfffafafa;
     private static final String CONSENT_VERSION = "accepted_policy_1";
     private static final int WHITE = 0xffffffff;
@@ -77,8 +76,7 @@ public final class MainActivity extends Activity {
     private final LinearLayout[] tabButtons = new LinearLayout[Tab.values().length];
     private FrameLayout screen;
     private LinearLayout mainLayout;
-    private LinearLayout launchPanel;
-    private ProgressBar launchProgress;
+    private FrameLayout launchPanel;
     private final Runnable launchTimeout = this::hideLaunchScreen;
     private int insetLeft, insetTop, insetRight, insetBottom;
     private boolean confirmingRefusal;
@@ -117,41 +115,22 @@ public final class MainActivity extends Activity {
     }
 
     private void showLaunchScreen() {
-        launchPanel = new LinearLayout(this);
-        launchPanel.setOrientation(LinearLayout.VERTICAL);
+        launchPanel = new FrameLayout(this);
         launchPanel.setBackgroundColor(Color.WHITE);
         launchPanel.setClickable(true);
 
-        ImageView photo = new ImageView(this);
-        photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        photo.setImageResource(R.drawable.launch_kitchen);
-        photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        launchPanel.addView(photo, new LinearLayout.LayoutParams(MATCH, 0, 6));
-
-        LinearLayout brand = new LinearLayout(this);
-        brand.setOrientation(LinearLayout.VERTICAL);
-        brand.setGravity(Gravity.CENTER);
-        ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.ic_app);
-        brand.addView(mark, new LinearLayout.LayoutParams(dp(52), dp(52)));
-        TextView name = label(R.string.app_name, 22, INK, true);
-        LinearLayout.LayoutParams titleSize = new LinearLayout.LayoutParams(WRAP, WRAP);
-        titleSize.topMargin = dp(10);
-        brand.addView(name, titleSize);
-        launchProgress = new ProgressBar(this);
-        launchProgress.setIndeterminateTintList(ColorStateList.valueOf(GREEN));
-        launchProgress.setContentDescription(getString(R.string.loading));
-        launchProgress.setVisibility(View.INVISIBLE);
-        LinearLayout.LayoutParams indicatorSize = new LinearLayout.LayoutParams(dp(24), dp(24));
-        indicatorSize.topMargin = dp(16);
-        brand.addView(launchProgress, indicatorSize);
-        launchPanel.addView(brand, new LinearLayout.LayoutParams(MATCH, 0, 4));
+        ImageView splash = new ImageView(this);
+        splash.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        splash.setImageResource(R.drawable.launch_zjcsp);
+        splash.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        launchPanel.addView(splash, new FrameLayout.LayoutParams(MATCH, MATCH));
         screen.addView(launchPanel, new FrameLayout.LayoutParams(MATCH, MATCH));
     }
 
     private void showConsent(boolean second) {
         confirmingRefusal = second;
-        String userLink = "<a href=\"" + AGREEMENT_URL + "UserAgreement.html\">"
+        String userLink = "<a href=\"" + withAppInfo(AGREEMENT_URL + "UserAgreement.html")
+                .replace("&", "&amp;") + "\">"
                 + getString(R.string.user_agreement) + "</a>";
         String privacyLink = "<a href=\"" + withAppInfo(AGREEMENT_URL + "PrivacyAgreement.html")
                 .replace("&", "&amp;") + "\">" + getString(R.string.privacy_policy) + "</a>";
@@ -184,7 +163,6 @@ public final class MainActivity extends Activity {
         if (mainLayout != null) {
             return;
         }
-        launchProgress.setVisibility(View.VISIBLE);
         compatibilityScript = readCompatibilityScript();
         createLayout();
         createWebView();
@@ -203,7 +181,6 @@ public final class MainActivity extends Activity {
             screen.removeCallbacks(launchTimeout);
             screen.removeView(launchPanel);
             launchPanel = null;
-            launchProgress = null;
             mainLayout.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
             applyInsets();
         }
@@ -360,13 +337,13 @@ public final class MainActivity extends Activity {
         selectedTab = tab;
         updateTabButtons();
         String url = BASE_URL + tab.path;
-        open(tab == Tab.PROFILE ? withAppInfo(url) : url, true);
+        open(withAppInfo(url), true);
     }
 
     private String withAppInfo(String url) {
         return Uri.parse(url).buildUpon()
                 .appendQueryParameter("appName", getString(R.string.app_name))
-                .appendQueryParameter("appId", "2009").toString();
+                .appendQueryParameter("appId", "1000").toString();
     }
 
     private void open(String url, boolean clearHistory) {
