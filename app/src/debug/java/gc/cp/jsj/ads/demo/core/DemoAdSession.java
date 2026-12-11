@@ -1,6 +1,7 @@
 package gc.cp.jsj.ads.demo.core;
 
 import java.util.concurrent.Executor;
+import gc.cp.jsj.ads.tracking.AdTrackingContext;
 
 /** One manual attempt: wait for readiness, present once in foreground, and bound missing callbacks. */
 public final class DemoAdSession implements AutoCloseable {
@@ -15,42 +16,59 @@ public final class DemoAdSession implements AutoCloseable {
     private final Executor ui;
     private final Scheduler scheduler;
     private final Observer observer;
+    private final AdTrackingContext tracking;
     private State state = State.IDLE;
-    private boolean foreground, released;
+    private boolean foreground, released, presentationStarted;
     private Cancellation timeout;
 
     public DemoAdSession(DemoAdRequest request, Executor ui, Scheduler scheduler, Observer observer) {
+        this(request, ui, scheduler, observer, AdTrackingContext.none());
+    }
+    public DemoAdSession(DemoAdRequest request, Executor ui, Scheduler scheduler, Observer observer,
+                         AdTrackingContext tracking) {
         this.request = request; this.ui = ui; this.scheduler = scheduler; this.observer = observer;
+        this.tracking = tracking;
     }
     public void start() {
         if (state != State.IDLE) return;
         update(State.LOADING, "开始加载广告");
         timeout = scheduler.after(30_000, () -> fail("加载/缓存/渲染", -10001, "等待 30 秒仍未就绪，SDK 未返回更多原因"));
         try {
+            tracking.requested();
             request.load(new DemoAdRequest.Callback() {
                 private void post(Runnable action) { ui.execute(() -> { if (active()) action.run(); }); }
                 @Override public void loaded() { post(() -> {
+                    tracking.loaded(request.price(false));
                     if (state == State.LOADING) update(State.LOADED, "加载成功，等待缓存或渲染完成");
                 }); }
+                @Override public void rendering() { post(() -> presentationStarted = true); }
                 @Override public void ready() { post(() -> {
                     if (state != State.LOADING && state != State.LOADED) return;
+                    tracking.loaded(request.price(false));
                     cancelTimeout(); update(State.READY, "广告就绪"); tryShow();
                 }); }
                 @Override public void shown() { post(() -> {
                     if (state != State.SHOW_REQUESTED) return;
+                    tracking.shown(request.price(true));
                     cancelTimeout(); update(State.SHOWING, "广告已展示");
                 }); }
-                @Override public void clicked() { post(() -> observer.status(state, "广告点击回调")); }
+                @Override public void clicked() { post(() -> {
+                    tracking.clicked(); observer.status(state, "广告点击回调");
+                }); }
                 @Override public void closed() { post(() -> {
-                    cancelTimeout(); update(State.CLOSED, "广告已关闭"); release();
+                    tracking.close(); cancelTimeout(); update(State.CLOSED, "广告已关闭"); release();
                 }); }
                 @Override public void note(String message) { post(() -> observer.status(state, message)); }
                 @Override public void fail(String stage, int code, String reason) { post(() -> DemoAdSession.this.fail(stage, code, reason)); }
+                @Override public void loadFailed(String stage, int code, String reason) {
+                    post(() -> DemoAdSession.this.fail(stage, code, reason, false));
+                }
             });
         } catch (RuntimeException | LinkageError error) { fail("请求", -10002, error.toString()); }
     }
     private void tryShow() {
         if (!foreground || state != State.READY) return;
+        presentationStarted = true;
         update(State.SHOW_REQUESTED, "开始展示，等待展示回调");
         timeout = scheduler.after(10_000, () -> fail("展示", -10003, "调用展示后 10 秒未收到展示回调，SDK 未返回更多原因"));
         try { request.show(); }
@@ -67,7 +85,11 @@ public final class DemoAdSession implements AutoCloseable {
     }
     private boolean active() { return state != State.CLOSED && state != State.FAILED && state != State.DISPOSED; }
     private void fail(String stage, int code, String reason) {
+        fail(stage, code, reason, presentationStarted);
+    }
+    private void fail(String stage, int code, String reason, boolean duringPresentation) {
         if (!active()) return;
+        tracking.failed(stage, code, reason, duringPresentation);
         cancelTimeout(); state = State.FAILED; release();
         observer.failure(stage, code, reason == null || reason.isBlank() ? "SDK 未提供具体原因" : reason);
     }
@@ -78,5 +100,5 @@ public final class DemoAdSession implements AutoCloseable {
         try { request.close(); } catch (RuntimeException | LinkageError ignored) { /* Never retain a dead Activity after vendor cleanup fails. */ }
     }
     public State state() { return state; }
-    @Override public void close() { cancelTimeout(); if (state == State.DISPOSED) return; state = State.DISPOSED; release(); }
+    @Override public void close() { tracking.close(); cancelTimeout(); if (state == State.DISPOSED) return; state = State.DISPOSED; release(); }
 }

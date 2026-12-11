@@ -16,7 +16,7 @@ public final class InterstitialDemoRequest extends BaseDemoRequest {
     @Override public void load(Callback value) {
         callback = value;
         loader().loadFullScreenVideoAd(slot(), new TTAdNative.FullScreenVideoAdListener() {
-            @Override public void onError(int code, String message) { onUi(() -> fail("加载", code, message)); }
+            @Override public void onError(int code, String message) { onUi(() -> failLoad(code, message)); }
             @Override public void onFullScreenVideoAdLoad(TTFullScreenVideoAd value) { accept(value, false); }
             @Override public void onFullScreenVideoCached() { onUi(() -> { if (ad != null) callback.ready(); }); }
             @Override public void onFullScreenVideoCached(TTFullScreenVideoAd value) { accept(value, true); }
@@ -24,7 +24,7 @@ public final class InterstitialDemoRequest extends BaseDemoRequest {
     }
     private void accept(TTFullScreenVideoAd value, boolean cached) {
         onUi(() -> {
-            if (value == null) { fail("加载", -10004, "SDK 返回空插屏广告"); return; }
+            if (value == null) { failLoad(-10004, "SDK 返回空插屏广告"); return; }
             owned.add(value); if (!showing) ad = value;
             callback.loaded();
             if (cached || (manager() != null && manager().isReady())) callback.ready();

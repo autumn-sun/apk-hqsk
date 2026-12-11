@@ -54,10 +54,12 @@ public final class LogcatApiDiagnostics implements ApiDiagnostics {
     private static String label(ApiEndpoint endpoint) {
         if (endpoint == ApiEndpoint.COMMON_CONFIG) return "getconfig";
         if (endpoint == ApiEndpoint.EVENT_TRACKING) return "eventTracking";
+        if (endpoint == ApiEndpoint.AD_TRACKING) return "adTracking";
         return null;
     }
 
     private static AppLog.Category category(ApiEndpoint endpoint) {
+        if (endpoint == ApiEndpoint.AD_TRACKING) return AppLog.Category.AD_TRACKING;
         return endpoint == ApiEndpoint.COMMON_CONFIG ? AppLog.Category.CONFIG_API : AppLog.Category.EVENT_API;
     }
 }

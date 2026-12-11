@@ -14,11 +14,13 @@ public final class AndroidTrackingIdentity {
 
     public static JSONObject create(DeviceSession device) {
         try {
+            String release = Build.VERSION.RELEASE;
+            String systemVersion = "Android" + (release == null || release.isBlank() ? "" : " " + release.trim());
             return new JSONObject().put("brand", device.brand).put("model", device.model)
                     .put("originalBrand", device.brand).put("make", Build.MANUFACTURER)
                     .put("appVer", BuildConfig.VERSION_NAME).put("appId", BuildConfig.BUSINESS_APP_ID)
                     .put("packageName", "")
-                    .put("versionCode", Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE)
+                    .put("versionCode", systemVersion)
                     .put("platform", "android").put("city", "");
         } catch (JSONException error) {
             throw new IllegalStateException("Cannot create tracking identity", error);

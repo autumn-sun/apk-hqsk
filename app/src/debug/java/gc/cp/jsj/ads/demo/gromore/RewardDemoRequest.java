@@ -16,7 +16,7 @@ public final class RewardDemoRequest extends BaseDemoRequest {
     @Override public void load(Callback value) {
         callback = value;
         loader().loadRewardVideoAd(slot(), new TTAdNative.RewardVideoAdListener() {
-            @Override public void onError(int code, String message) { onUi(() -> fail("加载", code, message)); }
+            @Override public void onError(int code, String message) { onUi(() -> failLoad(code, message)); }
             @Override public void onRewardVideoAdLoad(TTRewardVideoAd value) { accept(value, false); }
             @Override public void onRewardVideoCached() { onUi(() -> { if (ad != null) callback.ready(); }); }
             @Override public void onRewardVideoCached(TTRewardVideoAd value) { accept(value, true); }
@@ -24,7 +24,7 @@ public final class RewardDemoRequest extends BaseDemoRequest {
     }
     private void accept(TTRewardVideoAd value, boolean cached) {
         onUi(() -> {
-            if (value == null) { fail("加载", -10004, "SDK 返回空激励视频广告"); return; }
+            if (value == null) { failLoad(-10004, "SDK 返回空激励视频广告"); return; }
             owned.add(value); if (!showing) ad = value;
             callback.loaded();
             if (cached || (manager() != null && manager().isReady())) callback.ready();

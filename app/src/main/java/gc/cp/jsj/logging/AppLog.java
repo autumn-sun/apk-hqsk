@@ -20,6 +20,7 @@ public final class AppLog {
         OAID("设备/OAID"),
         CONFIG_API("接口/万能配置"),
         EVENT_API("接口/事件埋点"),
+        AD_TRACKING("接口/广告埋点"),
         TRACKER_INIT("埋点/初始化"),
         ATTRIBUTION("归因/缓存"),
         RISK("风控/流程"),

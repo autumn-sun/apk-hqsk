@@ -16,6 +16,8 @@ import com.bytedance.sdk.openadsdk.*;
 import com.bytedance.sdk.openadsdk.mediation.ad.MediationAdSlot;
 import gc.cp.jsj.R;
 import gc.cp.jsj.logging.AppLog;
+import gc.cp.jsj.ads.tracking.AdTrackingContext;
+import gc.cp.jsj.ads.gromore.GromoreAdMetadata;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
@@ -29,20 +31,27 @@ public final class LaunchSplashController implements AutoCloseable {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Consumer<String> complete;
     private final String codeId;
+    private final AdTrackingContext tracking;
     private final int previousUiFlags, previousWindowFlags, previousCutoutMode;
     private final Set<CSJSplashAd> released = Collections.newSetFromMap(new IdentityHashMap<>());
     private CSJSplashAd ad;
     private boolean resumed, loaded, rendered, attached;
     private volatile boolean finished, loadSucceeded;
     private volatile long requestedAt;
-    private final Runnable loadTimeout = () -> fail("加载", -10001,
+    private final Runnable loadTimeout = () -> fail(loadSucceeded ? "渲染" : "加载", -10001,
             "开屏广告 8 秒内未完成加载和渲染；已收到加载成功回调=" + loadSucceeded + "，渲染成功=" + rendered);
     private final Runnable showTimeout = () -> fail("展示", -10003, "开屏广告未返回展示回调");
     private final ViewTreeObserver.OnPreDrawListener layout = this::beforeDraw;
 
     public LaunchSplashController(Activity activity, FrameLayout parent, String codeId,
                                   boolean resumed, Consumer<String> complete) {
+        this(activity, parent, codeId, resumed, complete, AdTrackingContext.none());
+    }
+
+    public LaunchSplashController(Activity activity, FrameLayout parent, String codeId,
+                                  boolean resumed, Consumer<String> complete, AdTrackingContext tracking) {
         this.activity = activity; this.codeId = codeId; this.resumed = resumed; this.complete = complete;
+        this.tracking = tracking;
         previousUiFlags = activity.getWindow().getDecorView().getSystemUiVisibility();
         previousWindowFlags = activity.getWindow().getAttributes().flags;
         previousCutoutMode = activity.getWindow().getAttributes().layoutInDisplayCutoutMode;
@@ -73,33 +82,39 @@ public final class LaunchSplashController implements AutoCloseable {
         AppLog.d(AppLog.Category.ADS_SPLASH, "splash.load", "codeId=" + codeId
                 + " size=" + surface.getWidth() + "x" + surface.getHeight());
         try {
+            tracking.requested();
             TTAdNative loader = TTAdSdk.getAdManager().createAdNative(activity);
             trace("splash.loader.created", "");
             loader.loadSplashAd(slot, new TTAdNative.CSJSplashAdListener() {
                 @Override public void onSplashLoadSuccess(CSJSplashAd value) {
                     loadSucceeded = true;
                     trace("splash.sdk.loaded", "adPresent=" + (value != null));
-                    deliver(() -> { if (!rendered) ad = value; }, value);
+                    deliver(() -> {
+                        if (value == null) { fail("加载", -10004, "SDK 返回空开屏广告", false); return; }
+                        if (!rendered) ad = value;
+                        tracking.loaded(GromoreAdMetadata.price(value::getMediationManager, false));
+                    }, value);
                 }
                 @Override public void onSplashRenderSuccess(CSJSplashAd value) {
                     trace("splash.sdk.rendered", "adPresent=" + (value != null));
                     deliver(() -> {
                         ad = value;
-                        if (ad == null) { fail("渲染", -10004, "SDK 返回空开屏广告"); return; }
+                        if (ad == null) { fail("渲染", -10004, "SDK 返回空开屏广告", true); return; }
+                        tracking.loaded(GromoreAdMetadata.price(value::getMediationManager, false));
                         rendered = true; main.removeCallbacks(loadTimeout); showIfReady();
                     }, value);
                 }
                 @Override public void onSplashLoadFail(CSJAdError error) {
                     traceError("加载", error);
-                    deliver(() -> sdkFailure("加载", error), null);
+                    deliver(() -> sdkFailure("加载", error, false), null);
                 }
                 @Override public void onSplashRenderFail(CSJSplashAd value, CSJAdError error) {
                     traceError("渲染", error);
-                    deliver(() -> { ad = value; sdkFailure("渲染", error); }, value);
+                    deliver(() -> { ad = value; sdkFailure("渲染", error, true); }, value);
                 }
             }, LOAD_TIMEOUT_MS);
             trace("splash.load.return", "");
-        } catch (RuntimeException | LinkageError error) { fail("加载", -10002, error.toString()); }
+        } catch (RuntimeException | LinkageError error) { fail("加载", -10002, error.toString(), false); }
         return true;
     }
 
@@ -114,8 +129,8 @@ public final class LaunchSplashController implements AutoCloseable {
         });
     }
 
-    private void sdkFailure(String stage, CSJAdError error) {
-        fail(stage, error == null ? -10004 : error.getCode(), error == null ? "SDK 未提供错误信息" : error.getMsg());
+    private void sdkFailure(String stage, CSJAdError error, boolean duringPresentation) {
+        fail(stage, error == null ? -10004 : error.getCode(), error == null ? "SDK 未提供错误信息" : error.getMsg(), duringPresentation);
     }
 
     private void trace(String event, String detail) {
@@ -136,10 +151,12 @@ public final class LaunchSplashController implements AutoCloseable {
                 @Override public void onSplashAdShow(CSJSplashAd value) {
                     deliver(() -> {
                         main.removeCallbacks(showTimeout);
+                        tracking.shown(GromoreAdMetadata.price(value::getMediationManager, true));
                         AppLog.d(AppLog.Category.ADS_SPLASH, "splash.shown", "codeId=" + codeId);
                     }, value);
                 }
                 @Override public void onSplashAdClick(CSJSplashAd value) {
+                    deliver(tracking::clicked, value);
                     AppLog.d(AppLog.Category.ADS_SPLASH, "splash.clicked", "codeId=" + codeId);
                 }
                 @Override public void onSplashAdClose(CSJSplashAd value, int type) {
@@ -159,6 +176,12 @@ public final class LaunchSplashController implements AutoCloseable {
     }
 
     private void fail(String stage, int code, String reason) {
+        fail(stage, code, reason, loadSucceeded || rendered || attached);
+    }
+
+    private void fail(String stage, int code, String reason, boolean duringPresentation) {
+        if (finished) return;
+        tracking.failed(stage, code, reason, duringPresentation);
         finish("开屏" + stage + "失败\n代码位：" + codeId + "\n错误码：" + code + "\n原因：" + reason);
     }
 
@@ -199,6 +222,7 @@ public final class LaunchSplashController implements AutoCloseable {
     @Override @SuppressWarnings("deprecation") public void close() {
         if (finished) return;
         finished = true;
+        tracking.close();
         main.removeCallbacksAndMessages(null);
         if (surface.getViewTreeObserver().isAlive()) surface.getViewTreeObserver().removeOnPreDrawListener(layout);
         surface.removeAllViews();

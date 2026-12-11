@@ -14,7 +14,7 @@ import gc.cp.jsj.api.EventTrackingApi;
 import gc.cp.jsj.device.DeviceSession;
 import gc.cp.jsj.launch.LaunchSourceResolver;
 
-/** Base parameters + generic event entry only. No ad tracking, timers or automatic start events. */
+/** Shared identity and frozen entry sessions for explicit event and advertisement reports. */
 public final class EventTracker {
     public static final String RISK_CONTROL = "riskControl-ad";
     private final DeviceSession device;
@@ -64,20 +64,42 @@ public final class EventTracker {
         JSONObject attribution = AttributionParameters.resolve(config, launch);
         merge(base, attribution);
         base.put("adverClickId", attribution.getString("attributionId"));
-        base.put("extra", attribution.toString());
+        base.remove("extra");
         base.put("channel", launch.getOrDefault("channel", ""));
         base.put("media", launch.getOrDefault("media", ""));
         base.put("oaid", device.deviceId().getNow(""));
         base.put("singleStart", singleStart);
         base.put("pos", page);
-        JSONObject options = config.optJSONObject("config");
-        JSONObject common = config.optJSONObject("commonConfig");
+        JSONObject options = object(config.opt("config"));
+        JSONObject common = object(config.opt("commonConfig"));
         Object eventSwitch = options != null && options.has("event_switch") ? options.opt("event_switch")
                 : common == null ? null : common.opt("event_switch");
         return new Session(base, eventSwitch);
     }
 
     public void activate(Session session) { active = session; }
+
+    /** One advertisement keeps its original entry and page even after another Scheme entry. */
+    public Session captureSession() throws JSONException {
+        Session session = active;
+        return session == null ? null : new Session(new JSONObject(session.base).put("pos", currentPage), session.eventSwitch);
+    }
+
+    public CompletableFuture<Object> adTrack(Session session, JSONObject event) {
+        try {
+            JSONObject payload = baseParameters(session);
+            merge(payload, event);
+            // These business mappings are intentionally not part of the Android ad contract yet.
+            for (String key : new String[]{"event", "sourceId", "adnId", "advId", "adPos", "flowId", "adType", "scene", "appPackage"}) {
+                payload.remove(key);
+            }
+            return api.reqAdTracking(new JSONArray().put(payload));
+        } catch (JSONException error) {
+            CompletableFuture<Object> failed = new CompletableFuture<>();
+            failed.completeExceptionally(error);
+            return failed;
+        }
+    }
 
     public Session init(JSONObject config, Map<String, String> launch, String page) throws JSONException {
         Session session = createSession(config, launch, page);
@@ -151,5 +173,13 @@ public final class EventTracker {
             String key = keys.next();
             target.put(key, source.get(key));
         }
+    }
+
+    private static JSONObject object(Object value) {
+        if (value instanceof JSONObject json) return json;
+        if (value instanceof String text) {
+            try { return new JSONObject(text); } catch (JSONException ignored) { return null; }
+        }
+        return null;
     }
 }

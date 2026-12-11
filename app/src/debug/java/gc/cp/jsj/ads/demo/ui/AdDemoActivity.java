@@ -104,7 +104,8 @@ public final class AdDemoActivity extends Activity implements DemoAdSession.Obse
         }
         try {
             session = new DemoAdSession(DemoRequests.create(format, this, adContainer), main::post,
-                    (delay, action) -> { main.postDelayed(action, delay); return () -> main.removeCallbacks(action); }, this);
+                    (delay, action) -> { main.postDelayed(action, delay); return () -> main.removeCallbacks(action); }, this,
+                    AppServices.from(this).adTracker.newRequest(codeId, format.scene, true));
             session.start(); if (foreground) session.resume();
         } catch (RuntimeException | LinkageError error) { failure("请求", -10002, error.toString()); }
     }

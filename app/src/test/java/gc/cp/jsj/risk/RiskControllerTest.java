@@ -71,7 +71,7 @@ public final class RiskControllerTest {
         JSONObject event = fixture.events.get(1).getJSONObject(0);
         assertEquals("server-id", event.getString("attributionId"));
         assertEquals("server-id", event.getString("adverClickId"));
-        assertEquals("server-id", new JSONObject(event.getString("extra")).getString("attributionId"));
+        assertFalse(event.has("extra"));
         assertTrue(event.getString("eventReason").contains("本次使用本地 attributionId=server-id"));
         assertEquals("1", event.getString("eventResult"));
         assertFalse(((JSONObject) fixture.defaultConfig).has("attributionId"));

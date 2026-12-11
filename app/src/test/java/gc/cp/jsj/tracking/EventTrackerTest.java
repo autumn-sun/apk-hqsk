@@ -24,6 +24,7 @@ public final class EventTrackerTest {
         launch.put("attributionId", "link-id");
         launch.put("attribution_id", "snake-case-id");
         launch.put("channel", "test-channel");
+        launch.put("extra", "untrusted-extra");
         JSONObject config = new JSONObject().put("attributionId", "server-id").put("campaignId", 123);
         EventTracker.Session session = fixture.tracker.createSession(config, launch, "MainActivity");
         fixture.tracker.activate(session);
@@ -38,6 +39,7 @@ public final class EventTrackerTest {
         assertEquals("123", base.getString("campaignId"));
         assertEquals("test-channel", base.getString("channel"));
         assertFalse(base.has("attribution_id"));
+        assertFalse(base.has("extra"));
         base.put("channel", "consumer-mutation");
         assertEquals("test-channel", fixture.tracker.initBaseParam().getString("channel"));
     }
@@ -56,6 +58,7 @@ public final class EventTrackerTest {
         assertEquals(2, sent.length());
         assertEquals("detail", sent.getJSONObject(0).getString("pos"));
         assertEquals("custom-action", sent.getJSONObject(0).getString("event"));
+        assertFalse(sent.getJSONObject(0).has("extra"));
         assertTrue(sent.getJSONObject(0).getLong("clientTime") > 0);
         assertEquals(sent.getJSONObject(0).getString("singleStart"), sent.getJSONObject(1).getString("singleStart"));
     }
@@ -109,7 +112,7 @@ public final class EventTrackerTest {
         JSONObject sent = fixture.events.get(0).getJSONObject(0);
         assertEquals("com.real.sender", sent.getString("packageName"));
         assertTrue(sent.get("versionCode") instanceof String);
-        assertEquals("15", sent.getString("versionCode"));
+        assertEquals("Android 15", sent.getString("versionCode"));
         assertEquals("", fixture.events.get(1).getJSONObject(0).getString("packageName"));
     }
 

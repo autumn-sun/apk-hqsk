@@ -82,4 +82,54 @@ public final class DemoAdSessionTest {
     @Test public void emptySdkReasonIsNotInvented() {
         Scenario s = new Scenario(); s.start(); s.request.callback.fail("渲染", 9, null); assertEquals("SDK 未提供具体原因", s.reason);
     }
+    private static final class TrackedScenario {
+        final gc.cp.jsj.support.TrackingFixture tracking;
+        final Clock clock=new Clock();
+        final Request request=new Request();
+        final DemoAdSession session;
+        TrackedScenario() throws Exception {
+            tracking=new gc.cp.jsj.support.TrackingFixture(); tracking.ready();
+            tracking.tracker.init(new org.json.JSONObject("{\"config\":{\"event_switch\":1}}"),Collections.emptyMap(),"home");
+            session=new DemoAdSession(request,Runnable::run,clock,new DemoAdSession.Observer() {
+                @Override public void status(DemoAdSession.State state,String message) {}
+                @Override public void failure(String stage,int code,String reason) {}
+            },new gc.cp.jsj.ads.tracking.AdTracker(tracking.tracker,()->clock.now,ignored->{}).newRequest("123","test",true));
+            session.start(); session.resume();
+        }
+        List<Integer> types() throws Exception {
+            List<Integer> result=new ArrayList<>();
+            for(var event:tracking.events) result.add(event.getJSONObject(0).getInt("eventType"));
+            return result;
+        }
+    }
+    @Test public void requestFailureOnlyReportsTwoAndLateRenderErrorIsIgnored() throws Exception {
+        var s=new TrackedScenario();
+        s.request.callback.loadFailed("加载",20005,"no fill");
+        s.request.callback.rendering(); s.request.callback.fail("渲染",3,"late");
+        assertEquals(Arrays.asList(1,2),s.types());
+        assertEquals(0,s.tracking.events.get(1).getJSONObject(0).getInt("eventResult"));
+    }
+    @Test public void renderErrorBeforeLoadCallbackOnlyReportsFive() throws Exception {
+        var s=new TrackedScenario();
+        s.request.callback.rendering(); s.request.callback.fail("渲染",3,"render error");
+        assertEquals(Arrays.asList(1,5),s.types());
+    }
+    @Test public void loadWatchdogIsTwoAndRenderWatchdogIsFive() throws Exception {
+        var load=new TrackedScenario(); load.clock.advance(30_000);
+        assertEquals(Arrays.asList(1,2),load.types());
+        var render=new TrackedScenario(); render.request.callback.loaded(); render.request.callback.rendering();
+        render.clock.advance(30_000);
+        assertEquals(Arrays.asList(1,2,5),render.types());
+        assertEquals(1,render.tracking.events.get(1).getJSONObject(0).getInt("eventResult"));
+    }
+    @Test public void waitingForCacheIsNotAPresentationAttempt() throws Exception {
+        var s=new TrackedScenario(); s.request.callback.loaded(); s.clock.advance(30_000);
+        assertEquals(Arrays.asList(1,2),s.types());
+        assertFalse(s.types().contains(5));
+    }
+    @Test public void showWatchdogReportsFiveAfterSuccessfulReturn() throws Exception {
+        var s=new TrackedScenario(); s.request.callback.ready(); s.clock.advance(10_000);
+        assertEquals(Arrays.asList(1,2,5),s.types());
+        assertEquals(1,s.tracking.events.get(1).getJSONObject(0).getInt("eventResult"));
+    }
 }

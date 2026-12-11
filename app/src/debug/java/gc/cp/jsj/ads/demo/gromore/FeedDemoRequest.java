@@ -18,10 +18,10 @@ public final class FeedDemoRequest extends BaseDemoRequest {
     @Override public void load(Callback value) {
         callback = value;
         loader().loadFeedAd(slot(), new TTAdNative.FeedAdListener() {
-            @Override public void onError(int code, String message) { onUi(() -> fail("加载", code, message)); }
+            @Override public void onError(int code, String message) { onUi(() -> failLoad(code, message)); }
             @Override public void onFeedAdLoad(List<TTFeedAd> ads) {
                 onUi(() -> {
-                    if (ads == null || ads.isEmpty() || ads.get(0) == null) { fail("加载", -10004, "SDK 返回空信息流列表"); return; }
+                    if (ads == null || ads.isEmpty() || ads.get(0) == null) { failLoad(-10004, "SDK 返回空信息流列表"); return; }
                     ad = ads.get(0);
                     for (int i = 1; i < ads.size(); i++) if (ads.get(i) != null && ads.get(i) != ad) ads.get(i).destroy();
                     callback.loaded();
@@ -38,7 +38,7 @@ public final class FeedDemoRequest extends BaseDemoRequest {
                         @Override public void onAdClick() { onUi(callback::clicked); }
                         @Override public void onAdShow() { onUi(callback::shown); }
                     });
-                    ad.render();
+                    callback.rendering(); ad.render();
                 }, () -> { if (ads != null) for (TTFeedAd value : ads) if (value != null) value.destroy(); });
             }
         });

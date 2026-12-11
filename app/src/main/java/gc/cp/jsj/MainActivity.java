@@ -193,7 +193,7 @@ public final class MainActivity extends Activity {
                 splashErrorDialog = new AlertDialog.Builder(this).setTitle("启动开屏加载失败")
                         .setMessage(error).setPositiveButton("知道了", null).show();
             }
-        });
+        }, services.adTracker.newRequest(placement.codeId, "launchSplash", false));
         launchSplash.start();
     }
     private void hideLaunchScreen() {

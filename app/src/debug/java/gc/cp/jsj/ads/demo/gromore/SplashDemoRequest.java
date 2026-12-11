@@ -15,15 +15,19 @@ public final class SplashDemoRequest extends BaseDemoRequest {
         callback.note("开屏全屏容器尺寸：" + container.getWidth() + "×" + container.getHeight() + "px");
         loader().loadSplashAd(slot(), new TTAdNative.CSJSplashAdListener() {
             private void accept(CSJSplashAd value, boolean rendered) {
-                onUi(() -> { ad = value; if (ad == null) { fail("加载", -10004, "SDK 返回空开屏广告"); return; }
-                    callback.loaded(); if (rendered) callback.ready(); },
+                onUi(() -> { ad = value; if (ad == null) {
+                    if (rendered) { callback.rendering(); fail("渲染", -10004, "SDK 返回空开屏广告"); }
+                    else failLoad(-10004, "SDK 返回空开屏广告");
+                    return;
+                }
+                    callback.loaded(); callback.rendering(); if (rendered) callback.ready(); },
                         () -> { if (value != null) destroy(value.getMediationManager()); });
             }
             @Override public void onSplashLoadSuccess(CSJSplashAd value) { accept(value, false); }
             @Override public void onSplashRenderSuccess(CSJSplashAd value) { accept(value, true); }
-            @Override public void onSplashLoadFail(CSJAdError error) { onUi(() -> fail("加载", error.getCode(), error.getMsg())); }
+            @Override public void onSplashLoadFail(CSJAdError error) { onUi(() -> failLoad(error.getCode(), error.getMsg())); }
             @Override public void onSplashRenderFail(CSJSplashAd value, CSJAdError error) {
-                onUi(() -> { ad = value; fail("渲染", error.getCode(), error.getMsg()); },
+                onUi(() -> { ad = value; callback.rendering(); fail("渲染", error.getCode(), error.getMsg()); },
                         () -> { if (value != null) destroy(value.getMediationManager()); });
             }
         }, 5000);

@@ -43,6 +43,7 @@ SDK 入口存在同步执行部分，实测曾占用主线程约 2.4–2.6 秒�
 ```json
 {
   "1": "10000",
+  "event_switch": 1,
   "adConfig": {
     "enabled": true,
     "placements": {
@@ -190,7 +191,7 @@ prodRelease 已通过本地配置绑定正式签名，生成的 APK 无需再次
 - `oaid/`：荣耀 SDK 读取与结果模型。
 - `startup/StartupConfigLoader`：OAID 完成后的启动配置加载，保留请求 future 供后续业务使用。
 - `startup/StartupCoordinator`：通过入口检查后启动 OAID 和配置/风控流程，OAID 在进程内复用。
-- `tracking/`：基础参数、归因字段及通用事件入口，没有广告埋点或心跳方法。
+- `tracking/`：基础参数、归因快照、通用事件及广告批次传输入口；`ads/tracking/` 负责广告 1～5 的生命周期、开关和去重。
 - `attribution/`：独立的归因 ID 持久化、服务端覆盖和本地回退，按环境及 appId 隔离。
 - `risk/`：全局状态、顺序规则、SIM/固定包名检测、结果上报与调试日志。
 - `api/ApiEndpoint`：五个接口各自的路由及编解码契约。
@@ -279,7 +280,7 @@ AES 沿用 128 位原始 UTF-8 密钥、CBC、PKCS7（Java 对 AES 使用 PKCS5P
 
 本地归因只补足归因步骤，后续 IP、SIM 和风险包检查照常执行。配置请求失败时，即使有本地归因仍按 CONFIG_ERROR 失败；此时仅使用本地 ID 补充失败事件的已知基础信息。过期轮次的晚到响应可以上报自己的结果，但不会覆盖当前缓存。
 
-最终风控通过且使用了本地归因时，eventReason 明确附加 `本次使用本地 attributionId=实际ID`，adverClickId、attributionId 和 extra 内的归因 ID 均使用该本地值。内部全局 decision 同时记录 attributionId 与 usedLocalAttribution；新接口归因覆盖后，来源切换回 SERVER，不再标记使用本地归因。
+最终风控通过且使用了本地归因时，eventReason 明确附加 `本次使用本地 attributionId=实际ID`，adverClickId 和 attributionId 使用该本地值。公共参数不再生成 extra，也不透传入口中的 extra；归因仍使用独立字段。内部全局 decision 同时记录 attributionId 与 usedLocalAttribution；新接口归因覆盖后，来源切换回 SERVER，不再标记使用本地归因。
 
 黑名单优先、检测异常不通过以及新入口变化后刷新，是本次落地的默认边界策略；后续业务确认变化时在集中策略处调整。当前不会迁移参考项目的时间戳放行、来源黑名单、微信/支付宝检测或广告心跳。
 
@@ -311,7 +312,11 @@ services.tracker.eventTrack(event).whenComplete((response, error) -> {
 JSONObject base = services.tracker.initBaseParam();
 ```
 
-基础字段沿用参考项目：appId、brand、model、originalBrand、make、appVer、oaid、singleStart、channel、media、adverClickId、campaignName/campaignId、planName/planId/planKey、creativeId、unionSite、extra、pos、startTs/endTs/clientTime 等。Android 中 originalBrand 使用真实小写品牌，packageName 为本轮启动的来源包名（未知为空字符串），versionCode 为 Android 系统版本字符串 Build.VERSION.RELEASE（例如 "15"），platform 为 android，快应用专有 city 留空。单进程 singleStart 复用；通用事件 pos 随网页路径更新，风控结果固定本轮入口标识。本轮选中的服务端/本地归因覆盖链接归因；jrtt 缺少归因时仅使用原链接推广字段补充计划信息，不伪造归因 ID。
+基础字段沿用参考项目：appId、brand、model、originalBrand、make、appVer、oaid、singleStart、channel、media、adverClickId、campaignName/campaignId、planName/planId/planKey、creativeId、unionSite、pos、startTs/endTs/clientTime 等；不再自动生成包含配置/归因的 extra。Android 中 originalBrand 使用真实小写品牌，packageName 为本轮启动的来源包名（未知为空字符串），versionCode 为带 Android 前缀的系统版本字符串（例如 "Android 14"，版本部分来自 Build.VERSION.RELEASE），platform 为 android，快应用专有 city 留空。单进程 singleStart 复用；通用事件 pos 随页面路径更新，风控结果固定本轮入口标识。本轮选中的服务端/本地归因覆盖链接归因；jrtt 缺少归因时仅使用原链接推广字段补充计划信息，不伪造归因 ID。
+
+广告业务埋点由 `ads/tracking/AdTracker` 创建单轮 `AdTrackingContext`：1 请求、2 返回、3 实际曝光、4 实际点击、5 异常。1/2 沿用 tracker.js 的 event_switch 真值判断（建议配置数值 0/1），3/4/5 不受该开关限制。每次加载生成独立 exposureId/sessionId，冻结来源、页面和归因；请求、返回、曝光、点击、异常各最多上报一次。重复点击不重复上报；正常关闭和销毁不上报异常，迟到回调被忽略。请求/加载失败（含尚未加载成功时的超时）只上报返回失败（2），不报 5；明确进入渲染、尝试展示或播放后发生的失败/超时才上报异常（5）。仅等待缓存不算尝试曝光，渲染失败回调即使先于加载成功回调到达也只报 5，不补造返回失败。2/5 失败 eventResult=0，eventReason 为包含阶段、code 和原始报错信息的普通文本，不再封装旧的 errCode/errMsg JSON。2 的 adResponseTime 为请求耗时，4 为曝光到点击间隔，均为单调时钟毫秒。
+
+广告事件沿用 reqAdTracking 的测试明文/正式压缩编码协议，异步提交，不等待 HTTP 完成，也不因埋点失败改变广告展示。adnCode 始终是本次加载使用的聚合代码位，SDK eCPM 可用时原值上报 price，单位为分/千次曝光，不做除以 100 或 1000 的换算；例如 price=2500 表示 eCPM=25 元/千次曝光。暂不发送 sourceId/adnId/advId/adPos/flowId/adType/scene/appPackage。正式启动开屏不带 extra；临时 Demo 四种广告均带字符串 extra=`{"adDemo":true}`。SDK 内部自动上报保持 SDK 自身行为。Debug 使用 `tag:yuyong` 的 `[接口/广告埋点] adTracking` 检查地址、明文参数、编码请求体、返回结果及异常。
 
 来源包名由 `launch/LaunchSourceResolver` 尝试获取：Android 15+ 优先使用 ComponentCaller；首次启动在 Android 14+ 再尝试 getLaunchedFromPackage，然后尝试 getCallingPackage，最后从 android-app 格式的 getReferrer 取包名。getLaunchedFromPackage 也需要满足调用方身份共享等系统条件，并不保证返回值。再次拉起时在 setIntent 后同步读取本次 caller/referrer，不沿用初次启动的 getLaunchedFromPackage/getCallingPackage。来源随本轮埋点快照固定，旋转屏幕保留本次来源；无法获取时传空字符串，不用当前应用包名替代，也不信任链接里的 packageName 参数。来源变化而链接参数不变时，新建风控/埋点上下文，但复用当前配置请求。Referrer 可能被调用方伪造，仅用于来源统计，不能当作安全认证。无需新增权限。应用版本仍通过 appVer 上报。
 

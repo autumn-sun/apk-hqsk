@@ -57,7 +57,8 @@ public final class MainStartupTest {
         static String codeId;
         static java.util.function.Consumer<String> complete;
         @Implementation protected void __constructor__(android.app.Activity activity, android.widget.FrameLayout parent,
-                String id, boolean resumed, java.util.function.Consumer<String> completion) {
+                String id, boolean resumed, java.util.function.Consumer<String> completion,
+                gc.cp.jsj.ads.tracking.AdTrackingContext tracking) {
             codeId = id; complete = completion;
         }
         @Implementation protected void start() { starts++; }

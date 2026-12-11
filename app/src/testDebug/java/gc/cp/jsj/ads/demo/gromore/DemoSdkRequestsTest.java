@@ -8,6 +8,9 @@ import com.bytedance.sdk.openadsdk.mediation.ad.MediationExpressRenderListener;
 import com.bytedance.sdk.openadsdk.mediation.manager.*;
 import gc.cp.jsj.ads.demo.config.DemoAdFormat;
 import gc.cp.jsj.ads.demo.core.DemoAdRequest;
+import gc.cp.jsj.ads.demo.core.DemoAdSession;
+import gc.cp.jsj.ads.tracking.AdTracker;
+import gc.cp.jsj.support.TrackingFixture;
 import java.lang.reflect.*;
 import java.util.*;
 import org.junit.*;
@@ -141,5 +144,92 @@ public final class DemoSdkRequestsTest {
         var request = new SplashDemoRequest(activity, container); request.load(callback); request.close();
         CSJSplashAd ad = ad(CSJSplashAd.class, manager(MediationSplashManager.class));
         ((TTAdNative.CSJSplashAdListener) listener).onSplashRenderSuccess(ad); assertEquals(0, ready); assertEquals(1, destroys);
+    }
+    private TrackingFixture tracking;
+    private DemoAdSession tracked(DemoAdRequest request, DemoAdFormat format) throws Exception {
+        return tracked(request,format,false);
+    }
+    private DemoAdSession tracked(DemoAdRequest request, DemoAdFormat format, boolean expectFailure) throws Exception {
+        tracking=new TrackingFixture(); tracking.ready();
+        tracking.tracker.init(new org.json.JSONObject("{\"config\":{\"event_switch\":1}}"),Collections.emptyMap(),"/recipe/home");
+        var session=new DemoAdSession(request,Runnable::run,(delay,action)->()->{},new DemoAdSession.Observer() {
+            @Override public void status(DemoAdSession.State state,String message) {}
+            @Override public void failure(String stage,int code,String reason) {
+                if (!expectFailure) fail(stage+" "+reason);
+            }
+        },new AdTracker(tracking.tracker).newRequest(format.codeId(activity),format.scene,true));
+        session.resume(); session.start(); return session;
+    }
+    private void reportsOnce(DemoAdFormat format) throws Exception {
+        assertEquals(4,tracking.events.size());
+        for(int i=0;i<4;i++) {
+            var event=tracking.events.get(i).getJSONObject(0);
+            assertEquals(i+1,event.getInt("eventType"));
+            assertEquals(format.codeId(activity),event.getString("adnCode"));
+            assertTrue(new org.json.JSONObject(event.getString("extra")).getBoolean("adDemo"));
+        }
+    }
+    @Test public void splashSdkCallbacksReachDemoTrackingAndRepeatedClickIsIgnored() throws Exception {
+        var session=tracked(new SplashDemoRequest(activity,container),DemoAdFormat.SPLASH);
+        CSJSplashAd ad=ad(CSJSplashAd.class,manager(MediationSplashManager.class));
+        var callbacks=(TTAdNative.CSJSplashAdListener)listener;
+        callbacks.onSplashLoadSuccess(ad); callbacks.onSplashRenderSuccess(ad);
+        var actions=(CSJSplashAd.SplashAdListener)interaction;
+        actions.onSplashAdShow(ad); actions.onSplashAdShow(ad); actions.onSplashAdClick(ad); actions.onSplashAdClick(ad);
+        actions.onSplashAdClose(ad,0); reportsOnce(DemoAdFormat.SPLASH); session.close();
+    }
+    @Test public void rewardLoadAndCacheCallbacksOnlyProduceOneReturnEvent() throws Exception {
+        var session=tracked(new RewardDemoRequest(activity,container),DemoAdFormat.REWARD);
+        TTRewardVideoAd ad=ad(TTRewardVideoAd.class,manager(MediationRewardManager.class));
+        var callbacks=(TTAdNative.RewardVideoAdListener)listener;
+        callbacks.onRewardVideoAdLoad(ad); callbacks.onRewardVideoCached(ad); callbacks.onRewardVideoCached();
+        var actions=(TTRewardVideoAd.RewardAdInteractionListener)interaction;
+        actions.onAdShow(); actions.onAdShow(); actions.onAdVideoBarClick(); actions.onAdVideoBarClick();
+        actions.onAdClose(); reportsOnce(DemoAdFormat.REWARD); session.close();
+    }
+    @Test public void interstitialSdkCallbacksReachDemoTrackingOnce() throws Exception {
+        var session=tracked(new InterstitialDemoRequest(activity,container),DemoAdFormat.INTERSTITIAL);
+        TTFullScreenVideoAd ad=ad(TTFullScreenVideoAd.class,manager(MediationFullScreenManager.class));
+        var callbacks=(TTAdNative.FullScreenVideoAdListener)listener;
+        callbacks.onFullScreenVideoAdLoad(ad); callbacks.onFullScreenVideoCached(ad); callbacks.onFullScreenVideoCached();
+        var actions=(TTFullScreenVideoAd.FullScreenVideoAdInteractionListener)interaction;
+        actions.onAdShow(); actions.onAdVideoBarClick(); actions.onAdVideoBarClick();
+        actions.onAdClose(); reportsOnce(DemoAdFormat.INTERSTITIAL); session.close();
+    }
+    @Test public void expressFeedShowAndClickCallbacksAreTrackedOnce() throws Exception {
+        var session=tracked(new FeedDemoRequest(activity,container),DemoAdFormat.FEED);
+        TTFeedAd ad=ad(TTFeedAd.class,manager(MediationNativeManager.class));
+        ((TTAdNative.FeedAdListener)listener).onFeedAdLoad(List.of(ad));
+        var actions=(MediationExpressRenderListener)expressListener;
+        actions.onRenderSuccess(sdkView,320,200,true); actions.onAdShow(); actions.onAdClick(); actions.onAdClick();
+        reportsOnce(DemoAdFormat.FEED); session.close();
+    }
+    @Test public void nativeFeedCreativeAndAdClickCallbacksCountAsOneClick() throws Exception {
+        express=false;
+        var session=tracked(new FeedDemoRequest(activity,container),DemoAdFormat.FEED);
+        TTFeedAd ad=ad(TTFeedAd.class,manager(MediationNativeManager.class));
+        ((TTAdNative.FeedAdListener)listener).onFeedAdLoad(List.of(ad));
+        var actions=(TTNativeAd.AdInteractionListener)interaction;
+        actions.onAdShow(ad); actions.onAdClicked(sdkView,ad); actions.onAdCreativeClick(sdkView,ad);
+        reportsOnce(DemoAdFormat.FEED); session.close();
+    }
+    @Test public void sdkLoadFailureAndLateRenderFailureOnlyReportTwo() throws Exception {
+        var session=tracked(new SplashDemoRequest(activity,container),DemoAdFormat.SPLASH,true);
+        var callbacks=(TTAdNative.CSJSplashAdListener)listener;
+        callbacks.onSplashLoadFail(new CSJAdError() {
+            @Override public int getCode() { return 10003; }
+            @Override public String getMsg() { return "load timeout"; }
+        });
+        callbacks.onSplashRenderSuccess(null);
+        assertEquals(2,tracking.events.size());
+        assertEquals(2,tracking.events.get(1).getJSONObject(0).getInt("eventType"));
+        session.close();
+    }
+    @Test public void emptyRenderedAdIsPresentationFailureWithoutInventedReturnEvent() throws Exception {
+        var session=tracked(new SplashDemoRequest(activity,container),DemoAdFormat.SPLASH,true);
+        ((TTAdNative.CSJSplashAdListener)listener).onSplashRenderSuccess(null);
+        assertEquals(2,tracking.events.size());
+        assertEquals(5,tracking.events.get(1).getJSONObject(0).getInt("eventType"));
+        session.close();
     }
 }

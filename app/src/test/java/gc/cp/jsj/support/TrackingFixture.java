@@ -32,6 +32,7 @@ public final class TrackingFixture {
     public final DeviceSession device = new DeviceSession("HONOR", "test-phone");
     public final List<JSONObject> configRequests = new ArrayList<>();
     public final List<JSONArray> events = new ArrayList<>();
+    public final List<String> trackingUrls = new ArrayList<>();
     public final List<String> trace = new ArrayList<>();
     public final Map<String, JSONObject> configByChannel = new HashMap<>();
     public final StartupConfigLoader loader;
@@ -65,6 +66,7 @@ public final class TrackingFixture {
                     if (payload == null) payload = defaultConfig;
                 } else {
                     trace.add("event");
+                    trackingUrls.add(url);
                     events.add(new JSONArray(body));
                     if (failEvents) throw new IOException("synthetic reporting failure");
                     if (eventAcknowledgement != null) return new HttpTransport.Response(200, eventAcknowledgement);
@@ -80,7 +82,7 @@ public final class TrackingFixture {
         loader = new StartupConfigLoader(device, new AggApi(client), 6007);
         JSONObject identity = new JSONObject().put("appId", 6007).put("brand", "honor")
                 .put("originalBrand", "honor").put("model", "test-phone").put("appVer", "1.00.07")
-                .put("packageName", "").put("platform", "android").put("versionCode", "15");
+                .put("packageName", "").put("platform", "android").put("versionCode", "Android 15");
         tracker = new EventTracker(device, new EventTrackingApi(client), identity);
     }
 

@@ -8,6 +8,7 @@ import com.bytedance.sdk.openadsdk.mediation.manager.*;
 import gc.cp.jsj.ads.demo.config.DemoAdFormat;
 import gc.cp.jsj.ads.demo.core.DemoAdRequest;
 import gc.cp.jsj.logging.AppLog;
+import gc.cp.jsj.ads.gromore.GromoreAdMetadata;
 import java.util.List;
 
 /** Vendor cleanup also owns late callbacks, which must never revive a closed attempt. */
@@ -48,7 +49,14 @@ abstract class BaseDemoRequest implements DemoAdRequest {
         }
     } }); }
     abstract MediationBaseManager manager();
+    @Override public String price(boolean showing) { return GromoreAdMetadata.price(this::manager, showing); }
     void fail(String stage, int code, String reason) {
+        reportFailure(stage, code, reason, false);
+    }
+    void failLoad(int code, String reason) {
+        reportFailure("加载", code, reason, true);
+    }
+    private void reportFailure(String stage, int code, String reason, boolean loading) {
         if (!alive()) return;
         StringBuilder detail = new StringBuilder(reason == null || reason.isBlank() ? "SDK 未提供具体原因" : reason);
         try {
@@ -59,7 +67,8 @@ abstract class BaseDemoRequest implements DemoAdRequest {
                         .append(" 错误码=").append(info.getErrCode()).append(" 原因=").append(info.getErrMsg());
             }
         } catch (RuntimeException | LinkageError ignored) { /* Preserve the original SDK error even if detail retrieval fails. */ }
-        callback.fail(stage, code, detail.toString());
+        if (loading) callback.loadFailed(stage, code, detail.toString());
+        else callback.fail(stage, code, detail.toString());
     }
     static void destroy(MediationBaseManager manager) {
         try {

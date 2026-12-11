@@ -6,6 +6,9 @@ import android.view.View;
 import android.widget.FrameLayout;
 import com.bytedance.sdk.openadsdk.*;
 import com.bytedance.sdk.openadsdk.mediation.manager.MediationSplashManager;
+import gc.cp.jsj.support.TrackingFixture;
+import gc.cp.jsj.ads.tracking.AdTracker;
+import java.util.Collections;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 import org.junit.*;
@@ -35,6 +38,7 @@ public class LaunchSplashControllerTest {
     private AdSlot slot;
     private int requests, completions, destroys;
     private String failure;
+    private TrackingFixture tracking;
     @SuppressWarnings("unchecked") private <T> T proxy(Class<T> type, java.util.function.BiFunction<String,Object[],Object> body) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (object, method, args) -> {
             Object result = body.apply(method.getName(), args);
@@ -50,7 +54,9 @@ public class LaunchSplashControllerTest {
             @Override public String getMsg() { return reason; }
         };
     }
-    @Before public void setup() {
+    @Before public void setup() throws Exception {
+        tracking = new TrackingFixture(); tracking.ready();
+        tracking.tracker.init(new org.json.JSONObject("{\"config\":{\"event_switch\":1}}"), Collections.emptyMap(), "MainActivity");
         host = Robolectric.buildActivity(Activity.class).setup();
         root = new FrameLayout(host.get()); host.get().setContentView(root); view = new View(host.get());
         MediationSplashManager manager = proxy(MediationSplashManager.class, (name, args) -> {
@@ -67,7 +73,8 @@ public class LaunchSplashControllerTest {
             return null;
         });
         SdkShadow.manager = proxy(TTAdManager.class, (name,args) -> name.equals("createAdNative") ? loader : null);
-        request = new LaunchSplashController(host.get(), root, "123456789", true, error -> { completions++; failure = error; });
+        request = new LaunchSplashController(host.get(), root, "123456789", true, error -> { completions++; failure = error; },
+                new AdTracker(tracking.tracker).newRequest("123456789", "launchSplash", false));
         request.start(); draw();
     }
     private void draw() {
@@ -115,5 +122,45 @@ public class LaunchSplashControllerTest {
         request.close(); events.onSplashRenderSuccess(ad);
         events.onSplashLoadFail(error(99,"late"));
         assertEquals(0, completions); assertEquals(1, destroys); assertNull(view.getParent());
+    }
+    @Test public void realSdkCallbacksReportOneResponseShowAndClickWithoutDemoExtra() throws Exception {
+        events.onSplashLoadSuccess(ad); events.onSplashRenderSuccess(ad); events.onSplashLoadSuccess(ad);
+        interaction.onSplashAdShow(ad); interaction.onSplashAdShow(ad);
+        interaction.onSplashAdClick(ad); interaction.onSplashAdClick(ad);
+        interaction.onSplashAdClose(ad,0); interaction.onSplashAdClick(ad);
+        assertEquals(4,tracking.events.size());
+        for(int i=0;i<4;i++) {
+            var event=tracking.events.get(i).getJSONObject(0);
+            assertEquals(i+1,event.getInt("eventType"));
+            assertEquals("123456789",event.getString("adnCode"));
+            assertFalse(event.has("extra"));
+        }
+    }
+    @Test public void loadFailureAndLateRenderFailureOnlyReportOneFailedResponse() throws Exception {
+        events.onSplashLoadFail(error(20005,"SDK all ADNs failed"));
+        events.onSplashRenderFail(ad,error(20005,"duplicate"));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+        assertEquals(2,tracking.events.size());
+        var event=tracking.events.get(1).getJSONObject(0);
+        assertEquals(2,event.getInt("eventType")); assertEquals(0,event.getInt("eventResult"));
+        assertTrue(event.getString("eventReason").contains("code=20005"));
+        assertTrue(event.getString("eventReason").contains("SDK all ADNs failed"));
+    }
+    @Test public void renderFailureBeforeLoadCallbackOnlyReportsFive() throws Exception {
+        events.onSplashRenderFail(ad,error(3,"render failed"));
+        assertEquals(2,tracking.events.size());
+        assertEquals(5,tracking.events.get(1).getJSONObject(0).getInt("eventType"));
+    }
+    @Test public void missingLoadCallbackTimesOutAsTwo() throws Exception {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8));
+        assertEquals(2,tracking.events.size());
+        assertEquals(2,tracking.events.get(1).getJSONObject(0).getInt("eventType"));
+    }
+    @Test public void timeoutAfterLoadSuccessIsRenderErrorAndKeepsSuccessfulResponse() throws Exception {
+        events.onSplashLoadSuccess(ad);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8));
+        assertEquals(3,tracking.events.size());
+        assertEquals(1,tracking.events.get(1).getJSONObject(0).getInt("eventResult"));
+        assertEquals(5,tracking.events.get(2).getJSONObject(0).getInt("eventType"));
     }
 }

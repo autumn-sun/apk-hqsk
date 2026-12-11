@@ -44,6 +44,7 @@ public final class AppServices {
     public final StartupConfigLoader startupConfig;
     public final StartupCoordinator startup;
     public final EventTracker tracker;
+    public final gc.cp.jsj.ads.tracking.AdTracker adTracker;
     public final RiskController risk;
     public final AttributionRepository attribution;
     public final AdSdkStartup adSdk;
@@ -66,6 +67,7 @@ public final class AppServices {
         eventTrackingApi = new EventTrackingApi(client);
         startupConfig = new StartupConfigLoader(device, aggApi, BuildConfig.BUSINESS_APP_ID, adConfig);
         tracker = new EventTracker(device, eventTrackingApi, AndroidTrackingIdentity.create(device));
+        adTracker = new gc.cp.jsj.ads.tracking.AdTracker(tracker);
         attribution = new AttributionRepository(new SharedPreferencesAttributionStore(
                 context.getSharedPreferences("attribution_cache", Context.MODE_PRIVATE),
                 environment, BuildConfig.BUSINESS_APP_ID));
