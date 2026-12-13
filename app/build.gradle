@@ -73,8 +73,8 @@ android {
         applicationId = appPackage
         minSdk = 28
         targetSdk = 36
-        versionCode = 10010
-        versionName = '1.00.10'
+        versionCode = 10012
+        versionName = '1.00.12'
         buildConfigField 'int', 'BUSINESS_APP_ID', '6007'
         buildConfigField 'String', 'GROMORE_APP_ID', '"5944950"'
         buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', 'false'

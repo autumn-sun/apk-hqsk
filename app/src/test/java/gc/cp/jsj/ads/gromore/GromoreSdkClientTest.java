@@ -54,6 +54,10 @@ public final class GromoreSdkClientTest {
         assertEquals(gc.cp.jsj.BuildConfig.DEBUG && gc.cp.jsj.BuildConfig.GROMORE_PREVIEW_ENABLED,
                 SdkShadow.config.getMediationConfig().isOpenAdnTest());
         assertEquals("", SdkShadow.config.getCustomController().getDevOaid());
+        // Verify the installed controller supplies the String consumed by both matched adapters
+        // before SDK start; a Boolean false would leave Baidu's listener enabled.
+        assertEquals("0", SdkShadow.config.getCustomController().userPrivacyConfig().get("installUninstallListen"));
+        assertFalse(SdkShadow.config.getCustomController().alist());
         assertEquals(0, successes); assertNull(error);
     }
     @Test public void onlyActualReadySuccessReleasesStartup() {

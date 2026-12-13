@@ -5,7 +5,9 @@ import com.bytedance.sdk.openadsdk.mediation.init.IMediationPrivacyConfig;
 import com.bytedance.sdk.openadsdk.mediation.init.MediationPrivacyConfig;
 import gc.cp.jsj.device.DeviceSession;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Keeps the existing permission scope; a pending app OAID lookup never blocks SDK startup. */
 public final class GromorePrivacyController extends TTCustomController {
@@ -26,6 +28,14 @@ public final class GromorePrivacyController extends TTCustomController {
     @Override public boolean isCanUseAndroidId() { return false; }
     @Override public boolean isCanUsePermissionRecordAudio() { return false; }
     @Override public boolean isCanUseMessage() { return false; }
+    @Override public Map<String, Object> userPrivacyConfig() {
+        Map<String, Object> config = new HashMap<>();
+        // Matched GDT/Baidu adapters translate this to their install-listener controls.
+        // Baidu requires the String "0"; Boolean false does not disable it in this adapter.
+        // Keep disabled from initialization, including after returning to the foreground.
+        config.put("installUninstallListen", "0");
+        return config;
+    }
     @Override public String getDevImei() { return ""; }
     @Override public String getMacAddress() { return ""; }
     @Override public String getAndroidId() { return ""; }
