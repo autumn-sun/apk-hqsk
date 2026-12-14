@@ -11,7 +11,16 @@ public final class AdSdkStartup {
     private volatile AdSdkState state = new AdSdkState(AdSdkState.Status.NOT_STARTED, 0, "");
 
     public AdSdkStartup(AdSdkClient client, Consumer<AdSdkState> diagnostics) {
+        this(client, diagnostics, true);
+    }
+
+    public AdSdkStartup(AdSdkClient client, Consumer<AdSdkState> diagnostics, boolean enabled) {
         this.client = client; this.diagnostics = diagnostics;
+        if (!enabled) {
+            state = new AdSdkState(AdSdkState.Status.DISABLED, 0, "GroMore AppId is empty");
+            result.complete(state);
+            diagnostics.accept(state);
+        }
     }
 
     /** Invoke on the main thread after the existing consent/channel entry gate. */

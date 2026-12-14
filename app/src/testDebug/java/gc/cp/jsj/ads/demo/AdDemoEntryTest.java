@@ -36,7 +36,7 @@ public final class AdDemoEntryTest {
     private Dialog open() { root.findViewById(R.id.ad_demo_bubble).performClick(); return ShadowDialog.getLatestDialog(); }
     private View row(Dialog dialog, String name) { return dialog.findViewById(R.id.ad_demo_placement_rows).findViewWithTag(name); }
     @Test public void entryAnchorsAboveActualTabHeightAndRespectsInsets() {
-        View tabs = new View(controller.get()); tabs.setId(R.id.recipe_tabs);
+        View tabs = new View(controller.get()); tabs.setTag("ad_demo_bottom_bar");
         tabs.layout(0,0,1080,92); root.addView(tabs);
         entry.applyInsets(12,100,20,80);
         var size = (FrameLayout.LayoutParams)root.findViewById(R.id.ad_demo_bubble).getLayoutParams();

@@ -7,6 +7,16 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class AdSdkStartupTest {
+    @Test public void disabledSdkNeverInvokesVendorAndNeverPretendsReady() {
+        Client client = new Client();
+        AdSdkStartup startup = new AdSdkStartup(client, state -> {}, false);
+        assertEquals(AdSdkState.Status.DISABLED, startup.completion().join().status());
+        assertEquals(AdSdkState.Status.DISABLED, startup.start().join().status());
+        assertEquals(AdSdkState.Status.DISABLED, startup.start().join().status());
+        assertEquals(0, client.calls);
+        assertFalse(startup.isReady());
+    }
+
     private static final class Client implements AdSdkClient {
         int calls;
         Callback callback;

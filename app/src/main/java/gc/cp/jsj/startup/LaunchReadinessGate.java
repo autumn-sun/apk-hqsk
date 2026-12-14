@@ -26,7 +26,7 @@ public final class LaunchReadinessGate implements AutoCloseable {
     private AtomicLong riskCompletedAt;
     private Cancellation timeout;
     private long generation, sdkWaitDeadlineMillis;
-    private boolean observingSdk, contentReady, riskReady, sdkReady, sdkWaitExpired, proceeded, closed;
+    private boolean observingSdk, contentReady, riskReady, sdkReady, sdkDisabled, sdkWaitExpired, proceeded, closed;
 
     public LaunchReadinessGate(long sdkWaitMillis, Scheduler scheduler, Executor ui, LongSupplier clock,
                                long restoredDeadlineMillis, Runnable continueLaunch, Consumer<String> diagnostics) {
@@ -76,7 +76,10 @@ public final class LaunchReadinessGate implements AutoCloseable {
     }
 
     private void sdkCompleted(AdSdkState state, Throwable error) {
-        if (closed || proceeded || sdkReady) return;
+        if (closed || proceeded || sdkReady || sdkDisabled) return;
+        if (error == null && state != null && state.status() == AdSdkState.Status.DISABLED) {
+            sdkDisabled = true; sdkWaitDeadlineMillis = 0; cancelTimeout(); diagnostics.accept("sdk-disabled"); proceedIfReady(); return;
+        }
         if (error != null || state == null || !state.ready()) {
             diagnostics.accept("sdk-failed-use-fallback-after-risk"); return;
         }
@@ -87,12 +90,12 @@ public final class LaunchReadinessGate implements AutoCloseable {
         if (closed || proceeded || round != generation || riskReady) return;
         riskReady = true;
         diagnostics.accept(error == null ? "risk-finished" : "risk-failed");
-        if (!sdkReady) {
+        if (!sdkReady && !sdkDisabled) {
             if (sdkWaitDeadlineMillis == 0) sdkWaitDeadlineMillis = completedAt + sdkWaitMillis;
             long delay = Math.max(0, sdkWaitDeadlineMillis - clock.getAsLong());
             diagnostics.accept("wait-sdk-after-risk remainingMs=" + delay);
             timeout = scheduler.after(delay, () -> {
-                if (closed || proceeded || round != generation || sdkReady) return;
+                if (closed || proceeded || round != generation || sdkReady || sdkDisabled) return;
                 sdkWaitExpired = true; timeout = null;
                 diagnostics.accept("sdk-wait-timeout-after-risk"); proceedIfReady();
             });
@@ -107,11 +110,13 @@ public final class LaunchReadinessGate implements AutoCloseable {
 
     /** A completion notification may still be queued behind a frame; getNow never waits for work. */
     private void refreshCompletedResults() {
-        if (!sdkReady && activeSdk != null && activeSdk.isDone()) {
+        if (!sdkReady && !sdkDisabled && activeSdk != null && activeSdk.isDone()) {
             try {
                 AdSdkState state = activeSdk.getNow(null);
                 if (state != null && state.ready()) {
                     sdkReady = true; cancelTimeout(); diagnostics.accept("sdk-ready-from-completed-result");
+                } else if (state != null && state.status() == AdSdkState.Status.DISABLED) {
+                    sdkDisabled = true; sdkWaitDeadlineMillis = 0; cancelTimeout(); diagnostics.accept("sdk-disabled-from-completed-result");
                 }
             } catch (CompletionException | CancellationException ignored) { /* SDK failure still uses the timed fallback. */ }
         }
@@ -127,9 +132,9 @@ public final class LaunchReadinessGate implements AutoCloseable {
         if (closed || proceeded) return;
         refreshCompletedResults();
         if (closed || proceeded) return;
-        if (!contentReady || !riskReady || (!sdkReady && !sdkWaitExpired)) {
+        if (!contentReady || !riskReady || (!sdkReady && !sdkDisabled && !sdkWaitExpired)) {
             diagnostics.accept("startup-waiting contentReady=" + contentReady + " riskReady=" + riskReady
-                    + " sdkReady=" + sdkReady + " sdkWaitExpired=" + sdkWaitExpired);
+                    + " sdkReady=" + sdkReady + " sdkDisabled=" + sdkDisabled + " sdkWaitExpired=" + sdkWaitExpired);
             return;
         }
         proceeded = true; cancelTimeout(); diagnostics.accept("startup-ready"); continueLaunch.run();

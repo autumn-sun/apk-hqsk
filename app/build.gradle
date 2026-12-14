@@ -2,12 +2,19 @@ plugins {
     id 'com.android.application'
 }
 
+apply from: rootProject.file('gradle/packaging.gradle')
+def packaging = appPackaging
+def appConfig = packaging.config
+// Separate intermediates for different apps so switching cannot reuse another app's outputs.
+layout.buildDirectory.set(layout.projectDirectory.dir("build/apps/${packaging.key}"))
+def javaString = { value -> groovy.json.JsonOutput.toJson(value.toString()) }
+
 // Opt in separately from API environment and SDK logging. Release always overrides this to false.
 def gromorePreviewEnabled = providers.gradleProperty('gromorePreview')
         .map { it.toBoolean() }.getOrElse(false)
+def selectedAppPreviewEnabled = gromorePreviewEnabled && !appConfig.gromoreAppId.isEmpty()
 
-// Keep this package ID and its release signing selection together when changing apps.
-def appPackage = 'gc.cp.jsj'
+def appPackage = appConfig.applicationId
 def signingPropertiesFile = rootProject.file('keystore.properties')
 if (!signingPropertiesFile.isFile()) {
     throw new GradleException('Missing local keystore.properties; see keystore.properties.example.')
@@ -17,9 +24,9 @@ signingPropertiesFile.withReader('UTF-8') {
     signingProperties.load(it)
 }
 def signingValue = { String field ->
-    def value = signingProperties.getProperty("${appPackage}.${field}")
+    def value = signingProperties.getProperty("${appConfig.signingKey}.${field}")
     if (value == null || value.isEmpty()) {
-        throw new GradleException("Missing local signing property: ${appPackage}.${field}")
+        throw new GradleException("Missing local signing property: ${appConfig.signingKey}.${field}")
     }
     value
 }
@@ -54,6 +61,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        resValues = true
     }
 
     testOptions {
@@ -73,10 +81,21 @@ android {
         applicationId = appPackage
         minSdk = 26
         targetSdk = 30
-        versionCode = 10012
-        versionName = '1.00.12'
-        buildConfigField 'int', 'BUSINESS_APP_ID', '6007'
-        buildConfigField 'String', 'GROMORE_APP_ID', '"5944950"'
+        versionCode = packaging.versionCode
+        versionName = packaging.versionName
+        // Android string quoting preserves apostrophes, quotes and whitespace in app labels.
+        resValue 'string', 'app_name', javaString(appConfig.appName)
+        buildConfigField 'String', 'APP_KEY', javaString(packaging.key)
+        buildConfigField 'String', 'BUSINESS_TYPE', javaString(appConfig.type)
+        buildConfigField 'String', 'APP_SCHEME', javaString(appConfig.scheme)
+        buildConfigField 'String', 'PRIVACY_URL', javaString(appConfig.privacyUrl)
+        buildConfigField 'String', 'USER_AGREEMENT_URL', javaString(appConfig.userAgreementUrl)
+        buildConfigField 'boolean', 'PRIVACY_APP_NAME_QUERY', (appConfig.privacyAppNameQuery == true).toString()
+        buildConfigField 'int', 'BUSINESS_APP_ID', appConfig.businessAppId.toString()
+        buildConfigField 'String', 'GROMORE_APP_ID', javaString(appConfig.gromoreAppId)
+        manifestPlaceholders.appScheme = appConfig.scheme
+        manifestPlaceholders.entryActivity = packaging.business.entryActivity
+        manifestPlaceholders.agreementActivity = packaging.business.agreementActivity
         buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', 'false'
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
@@ -84,6 +103,29 @@ android {
     }
 
     flavorDimensions += 'environment'
+    sourceSets {
+        main {
+            java.srcDir new File(packaging.businessDir, 'src/main/java')
+            res.srcDir new File(packaging.businessDir, 'src/main/res')
+            assets.srcDir new File(packaging.businessDir, 'src/main/assets')
+        }
+        test.java.srcDir new File(packaging.businessDir, 'src/test/java')
+        // Environment source sets have higher priority than business defaults.
+        dev {
+            res.srcDir new File(packaging.appDir, 'res')
+            assets.srcDir new File(packaging.appDir, 'assets')
+            if (new File(packaging.businessDir, 'src/main/AndroidManifest.xml').isFile()) {
+                manifest.srcFile new File(packaging.businessDir, 'src/main/AndroidManifest.xml')
+            }
+        }
+        prod {
+            res.srcDir new File(packaging.appDir, 'res')
+            assets.srcDir new File(packaging.appDir, 'assets')
+            if (new File(packaging.businessDir, 'src/main/AndroidManifest.xml').isFile()) {
+                manifest.srcFile new File(packaging.businessDir, 'src/main/AndroidManifest.xml')
+            }
+        }
+    }
     productFlavors {
         dev {
             dimension 'environment'
@@ -107,8 +149,8 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.release
-            buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', gromorePreviewEnabled.toString()
-            manifestPlaceholders.gromoreToolsEnabled = gromorePreviewEnabled.toString()
+            buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', selectedAppPreviewEnabled.toString()
+            manifestPlaceholders.gromoreToolsEnabled = selectedAppPreviewEnabled.toString()
         }
         release {
             signingConfig = signingConfigs.release
@@ -130,5 +172,37 @@ androidComponents {
         if (variant.productFlavors.any { it.second == 'dev' }) {
             variant.enable = false
         }
+    }
+    onVariants(selector().all()) { variant ->
+        def suffix = variant.name.capitalize()
+        def expectedApkName = "app-${variant.flavorName}-${variant.buildType}.apk"
+        def exportPrefix = "${packaging.key}-${appPackage}-${variant.flavorName}-${variant.buildType}-v${packaging.versionName}-${packaging.versionCode}"
+        def exportTask = tasks.register("export${suffix}Apk", Copy) {
+            group = 'build'
+            description = "Export versioned APK for ${packaging.key} / ${variant.name}"
+            from(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK.INSTANCE)) {
+                include '*.apk'
+                rename { String name -> name == expectedApkName
+                        ? "${exportPrefix}.apk" : "${exportPrefix}-${name}" }
+            }
+            if (variant.buildType == 'release') {
+                from(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.OBFUSCATION_MAPPING_FILE.INSTANCE)) {
+                    rename { "${exportPrefix}-mapping.txt" }
+                }
+            }
+            into(rootProject.layout.projectDirectory.dir("release/${packaging.key}"))
+        }
+        tasks.matching { it.name == "assemble${suffix}" }.configureEach { dependsOn(exportTask) }
+    }
+}
+
+tasks.register('validatePackaging') {
+    group = 'verification'
+    description = 'Validate selected application configuration and local signing file.'
+    def store = android.signingConfigs.release.storeFile
+    def summary = "${packaging.key}: type=${appConfig.type}, package=${appPackage}, version=${packaging.versionName} (${packaging.versionCode})"
+    doLast {
+        if (!store.isFile()) throw new GradleException("Signing store does not exist: ${store}")
+        logger.lifecycle(summary)
     }
 }

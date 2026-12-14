@@ -1,0 +1,14 @@
+{
+  "type": "recipe",
+  "applicationId": "xh.food.wycz",
+  "appName": "味元重组",
+  "versionName": "1.00.10",
+  "versionCode": 10010,
+  "businessAppId": 5002,
+  "gromoreAppId": "",
+  "scheme": "xh.food.wycz",
+  "privacyUrl": "https://static.yuyongcompany.com/apk/agreement/srxh/PrivacyAgreement.html",
+  "userAgreementUrl": "https://static.yuyongcompany.com/apk/agreement/srxh/UserAgreement.html",
+  "privacyAppNameQuery": true,
+  "signingKey": "xh.food.wycz"
+}

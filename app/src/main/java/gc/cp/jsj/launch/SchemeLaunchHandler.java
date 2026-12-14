@@ -14,7 +14,7 @@ import java.util.Map;
 import gc.cp.jsj.BuildConfig;
 import gc.cp.jsj.logging.AppLog;
 
-/** Receives gc.cp.jsj://open links without triggering navigation or network requests. */
+/** Receives the selected app's scheme links without triggering navigation or network requests. */
 public final class SchemeLaunchHandler {
     private Map<String, List<String>> parameters = Collections.emptyMap();
 
@@ -40,7 +40,7 @@ public final class SchemeLaunchHandler {
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return;
         Uri uri = intent.getData();
         if (uri == null || !uri.isHierarchical()
-                || !"gc.cp.jsj".equals(uri.getScheme()) || !"open".equals(uri.getHost())) return;
+                || !BuildConfig.APP_SCHEME.equals(uri.getScheme()) || !"open".equals(uri.getHost())) return;
 
         try {
             Map<String, List<String>> parsed = new LinkedHashMap<>();

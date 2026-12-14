@@ -1,0 +1,48 @@
+import groovy.json.JsonSlurper
+
+// Application selection is independent of environment flavors.
+def local = new Properties()
+def localFile = rootProject.file('packaging.local.properties')
+if (localFile.isFile()) localFile.withReader('UTF-8') { local.load(it) }
+def key = providers.gradleProperty('appKey').getOrElse(local.getProperty('appKey', 'jsj'))
+def fail = { String message -> throw new GradleException("Packaging: ${message}") }
+if (!(key ==~ /[a-z][a-z0-9_-]*/)) fail('invalid appKey')
+def appDir = rootProject.file("apps/${key}")
+def configFile = new File(appDir, 'app.json')
+if (!configFile.isFile()) fail("unknown appKey '${key}'; missing apps/${key}/app.json")
+def config = new JsonSlurper().parse(configFile, 'UTF-8')
+['type', 'applicationId', 'appName', 'versionName', 'versionCode', 'businessAppId',
+ 'scheme', 'privacyUrl', 'userAgreementUrl', 'signingKey'].each {
+    if (config[it] == null || config[it].toString().trim().isEmpty()) fail("${key}: missing ${it}")
+}
+if (!(config.type ==~ /[a-z][a-z0-9_-]*/)) fail('invalid business type')
+if (!(config.applicationId ==~ /[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+/)) fail('invalid applicationId')
+if (!(config.signingKey ==~ /[A-Za-z0-9_.-]+/)) fail('invalid signingKey')
+if (!(config.scheme ==~ /[A-Za-z][A-Za-z0-9+.-]*/)) fail('invalid scheme')
+if (!(config.businessAppId.toString() ==~ /[1-9][0-9]{0,9}/)
+        || config.businessAppId.toString().toLong() > Integer.MAX_VALUE) fail('invalid businessAppId')
+// An explicitly empty ID disables GroMore; missing/invalid values are configuration errors.
+if (!(config.gromoreAppId instanceof String) || !(config.gromoreAppId ==~ /[0-9]*/)) fail('gromoreAppId must be a numeric string or an empty string')
+['privacyUrl', 'userAgreementUrl'].each {
+    def uri
+    try { uri = new URI(config[it].toString()) } catch (Exception ignored) { fail("invalid ${it}") }
+    if (uri.scheme != 'https' || !uri.host || uri.userInfo != null || uri.fragment != null
+            || !(uri.port in [-1, 443]) || !uri.path) fail("${it} must be an HTTPS document URL without credentials or fragment")
+}
+if (config.privacyAppNameQuery != null && !(config.privacyAppNameQuery instanceof Boolean)) fail('privacyAppNameQuery must be boolean')
+def versionNameOverride = providers.gradleProperty('appVersionName').orNull
+def versionCodeOverride = providers.gradleProperty('appVersionCode').orNull
+if ((versionNameOverride == null) != (versionCodeOverride == null)) fail('pass both appVersionName and appVersionCode, or omit both')
+def versionName = versionNameOverride != null ? versionNameOverride : config.versionName.toString()
+def versionCode = versionCodeOverride != null ? versionCodeOverride : config.versionCode.toString()
+if (!(versionName ==~ /[A-Za-z0-9][A-Za-z0-9._+\-]{0,63}/)) fail('invalid versionName; use 1-64 filename-safe characters')
+if (!(versionCode ==~ /[1-9][0-9]{0,9}/) || versionCode.toLong() > 2100000000L) fail('versionCode must be an integer from 1 to 2100000000')
+def businessDir = rootProject.file("businesses/${config.type}")
+def businessFile = new File(businessDir, 'business.json')
+if (!businessFile.isFile() || !new File(businessDir, 'src/main/java').isDirectory()) fail("business '${config.type}' is not implemented")
+def business = new JsonSlurper().parse(businessFile, 'UTF-8')
+['entryActivity', 'agreementActivity'].each {
+    if (!(business[it] ==~ /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+/)) fail("business '${config.type}': invalid ${it}")
+}
+ext.appPackaging = [key: key, config: config, appDir: appDir, businessDir: businessDir,
+                    business: business, versionName: versionName, versionCode: versionCode.toInteger()]

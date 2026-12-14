@@ -1,12 +1,12 @@
 # 简食记 · Android
 
-原生 Java Android 工程，包名 `gc.cp.jsj`。首页、分类、健康和「我的」均为原生页面，搜索、详情、收藏、浏览历史及购物清单也在本地运行；仅协议页面使用 WebView。普通入口在用户同意隐私协议后，才开始获取荣耀 OAID，随后请求 getconfig、初始化事件埋点、执行风控并上报；原生内容并行初始化；已保存同意记录时直接继续。Scheme 入口参数包含 `channel` 时，跳过隐私弹窗并直接执行上述流程。首次拒绝会显示二次确认，再次拒绝会退出应用。
+原生 Java Android 工程，默认应用为简食记，包名 `gc.cp.jsj`。现已接入环球食客、味元重组和指尖厨神谱，应用选择、协议对应关系与广告禁用说明见 [PACKAGING.md](PACKAGING.md)。首页、分类、健康和「我的」均为原生页面，搜索、详情、收藏、浏览历史及购物清单也在本地运行；仅协议页面使用 WebView。普通入口在用户同意隐私协议后，才开始获取荣耀 OAID，随后请求 getconfig、初始化事件埋点、执行风控并上报；原生内容并行初始化；已保存同意记录时直接继续。Scheme 入口参数包含 `channel` 时，跳过隐私弹窗并直接执行上述流程。首次拒绝会显示二次确认，再次拒绝会退出应用。
 
-Android 显示版本为 `1.00.10`，在原生「我的」页面展示。内部版本号为 `10010`。
+Android 默认显示版本为 `1.00.12`，内部版本号为 `10012`，从 `apps/jsj/app.json` 读取，打包命令可统一覆盖。多应用配置、按业务分类批量打包及版本文件名见 [PACKAGING.md](PACKAGING.md)。
 
 ## 原生页面布局
 
-页面逻辑继续按功能集中在 `feature/recipe/{home,category,health,profile,search,detail,collection,history,shopping,agreement}`，固定结构位于 Android 标准资源目录 `app/src/main/res/layout/`：
+页面逻辑继续按功能集中在 `feature/recipe/{home,category,health,profile,search,detail,collection,history,shopping,agreement}`，菜谱源码位于 `businesses/recipe/src/main/java/`，固定结构位于 `businesses/recipe/src/main/res/layout/`：
 
 - `recipe_screen_*.xml`：四个 Tab 及搜索、详情、收藏、历史、购物清单页面。
 - `recipe_header_*.xml`、`recipe_toolbar.xml`、`recipe_search_bar.xml`：公共页头、列表头、标题栏和搜索组件。
@@ -24,7 +24,7 @@ Debug 首页的广告 Demo 悬浮按钮默认位于右下角、Tab 上方并可�
 
 预览开关开启的调试构建，其业务广告埋点 extra 增加 `adPreview=true`，Demo 同时保留 adDemo 标识；官方工具内部发起的测试不经过业务 AdTracker。prodRelease 固定关闭预览，即使命令行开启属性也不引入工具 AAR、入口、Activity 或 Provider。没有将工具作为启动 SDK 成功的附加条件，不改变风控、首页或开屏放行规则。
 
-GroMore AppId 为 `5944950`，与业务 AppId `6007` 分开配置。使用官方压缩包的本地 AAR：融合 SDK `7.9.2.3`，优量汇 `4.701.1571` / Adapter `4.701.1571.1`，快手 `5.7.20.1` / Adapter `5.7.20.1.1`，百度 `9.4603` / Adapter `9.4603.1`。SDK 文件、校验清单和依赖说明集中于 `app/libs/ads/`；初始化代码集中于 `ads/config`、`ads/core`、`ads/gromore`、`ads/privacy`。
+简食记的 GroMore AppId 为 `5944950`，与业务 AppId `6007` 分开配置；另三款应用的 GroMore AppId 暂为空，跳过 SDK 初始化和额外广告等待，业务 AppId 分别为 `2009 / 5002 / 1000`。使用官方压缩包的本地 AAR：融合 SDK `7.9.2.3`，优量汇 `4.701.1571` / Adapter `4.701.1571.1`，快手 `5.7.20.1` / Adapter `5.7.20.1.1`，百度 `9.4603` / Adapter `9.4603.1`。SDK 文件、校验清单和依赖说明集中于 `app/libs/ads/`；初始化代码集中于 `ads/config`、`ads/core`、`ads/gromore`、`ads/privacy`。
 
 普通入口在同意协议后启动；有 `channel` 的入口沿用已有放行逻辑。SDK 与 OAID → getconfig → 埋点初始化 → 风控流程并行启动，不等 OAID，也不根据风控通过/失败来决定是否初始化。`JsjApplication` 创建服务时不调用 SDK 的 init/start。SDK 每进程启动一次，Activity 重建或新的链接参数不会重复启动。
 
@@ -98,7 +98,7 @@ Debug 日志统一用 `tag:yuyong`：`[广告/初始化] sdk.init / sdk.start / 
 
 ## Scheme 链接入口
 
-支持 `gc.cp.jsj://open`，例如：
+各应用使用配置中的包名作为 Scheme。默认简食记为 `gc.cp.jsj://open`，例如：
 
 ```text
 gc.cp.jsj://open?channel=honor_test&media=jrtt&attributionId=abc123
@@ -106,7 +106,7 @@ gc.cp.jsj://open?channel=honor_test&media=jrtt&attributionId=abc123
 
 `launch/SchemeLaunchHandler` 独立处理参数解析，支持 URL 编码、空值和同名多值参数。`MainActivity` 在首次创建及 `onNewIntent()` 中接收链接，使用 `singleTop` 复用位于栈顶的页面。应用已在前台时再次打开链接，也会更新本次参数。Debug 包可在 Logcat 使用 `tag:yuyong` 查看 `scheme.uri` 和解析后的 `scheme.params`；Release 不输出这些日志。
 
-入口参数快照传入 getconfig，同名多值参数取第一个值；appId=6007、oaId=实际 OAID 或空值始终由本地覆盖。外部参数不直接控制业务页面跳转。当前入口只要包含区分大小写的 `channel` 参数就跳过隐私弹窗（`channel=` 或仅 `channel` 也算携带），不写入“已同意协议”记录；不带该参数且没有同意记录时展示原有协议流程。弹窗显示期间再次收到带 `channel` 的链接，会关闭弹窗并继续启动。外部参数属于调用方输入，不能直接作为可信归因结果。同一进程内当前入口参数不变时复用配置、风控及上报任务；参数变化时复用 OAID，重新获取配置、初始化埋点并跑风控。新入口缺失的参数不会继承上一次链接；旧请求晚返回不会覆盖最新全局结果或混用归因。
+入口参数快照传入 getconfig，同名多值参数取第一个值；appId=所选应用的 BUSINESS_APP_ID、oaId=实际 OAID 或空值始终由本地覆盖。外部参数不直接控制业务页面跳转。当前入口只要包含区分大小写的 `channel` 参数就跳过隐私弹窗（`channel=` 或仅 `channel` 也算携带），不写入“已同意协议”记录；不带该参数且没有同意记录时展示原有协议流程。弹窗显示期间再次收到带 `channel` 的链接，会关闭弹窗并继续启动。外部参数属于调用方输入，不能直接作为可信归因结果。同一进程内当前入口参数不变时复用配置、风控及上报任务；参数变化时复用 OAID，重新获取配置、初始化埋点并跑风控。新入口缺失的参数不会继承上一次链接；旧请求晚返回不会覆盖最新全局结果或混用归因。
 
 可通过 ADB 测试（先安装新包）：
 
@@ -120,7 +120,7 @@ adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.
 
 - `oaid/HonorOaidClient.java`：限制为荣耀设备，调用厂商接口（兼容使用华为服务的老荣耀），10 秒超时，保证结果只交付一次；不调用 `register()` 或通用 `clientId`，不回退读取 IMEI、AndroidID、GUID 或谷歌广告标识。
 - `oaid/OaidResult.java`：区分成功和失败，拒绝空值及全零值，保留 SDK 异常原因。
-- `startup/StartupConfigLoader.java`：等待 OAID 后调用 getconfig，固定传入 appId=6007、oaId=原始 OAID 或空值，并传递本轮入口参数；当前入口不变时复用请求，参数变化重新获取配置。
+- `startup/StartupConfigLoader.java`：等待 OAID 后调用 getconfig，固定传入所选应用的 BUSINESS_APP_ID、oaId=原始 OAID 或空值，并传递本轮入口参数；当前入口不变时复用请求，参数变化重新获取配置。
 - `startup/StartupCoordinator.java`：入口通过协议检查或携带 channel 后，启动 OAID → getconfig → 埋点初始化 → 风控 → 事件上报。OAID 每个进程只读取一次；SDK 客户端也在入口条件满足后才创建。
 - `MainActivity.java`：负责页面和原有隐私协议流程，不包含 OAID 弹窗或配置网络请求。
 
@@ -151,11 +151,13 @@ adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.
 
 ## 在 Android Studio 打包
 
+新增多应用、按类型批量构建、统一覆盖版本及版本文件名导出，完整命令见 [打包说明](PACKAGING.md)。默认选择 `jsj`；Android Studio 可运行 `./scripts/switch-app.sh`，输入序号选择应用后执行 Gradle Sync，再点击 Run。
+
 根目录的 `keystore.properties` 保存本机签名信息，并已被 Git 忽略。首次配置可复制 `keystore.properties.example`，填入密钥库密码和私钥密码，再进行 Gradle 同步。
 
-`app/build.gradle` 使用 `appPackage` 同时设置包名和选择对应的签名配置。当前 `gc.cp.jsj` 的 Release 使用 `sign/jsj.keystore`，别名为 `__uni__8af033f`；Debug 保持默认调试签名。通过 Gradle 的 `:app:assembleProdRelease` 任务可生成签名正式包；签名配置缺失会直接提示错误。本地配置可以同时保存多个包名的签名信息，密码不要填写到 Gradle 或示例文件中。
+`app/build.gradle` 按 `appKey` 读取 `apps/<appKey>/app.json`，设置包名并按 signingKey 选择对应签名配置。当前 `gc.cp.jsj` 的 Release 使用 `sign/jsj.keystore`，别名为 `__uni__8af033f`；Debug 同样使用该应用配置指定的签名。通过 Gradle 的 `:app:assembleProdRelease` 任务可生成签名正式包；签名配置缺失会直接提示错误。本地配置可以同时保存多个包名的签名信息，密码不要填写到 Gradle 或示例文件中。
 
-`prodDebug` 使用生产接口和默认调试签名，保留 Debug 日志；`prodRelease` 使用生产接口和上述正式签名。`devRelease` 继续禁用。
+`prodDebug` 使用生产接口和所选应用签名，保留 Debug 日志；`prodRelease` 使用生产接口和上述正式签名。`devRelease` 继续禁用。
 
 1. 解压项目，在 Android Studio 选择 **Open**，打开含有 `settings.gradle` 的目录。
 2. 使用 Android Studio 自带的 Gradle JDK（JDK 17–25 均可），在 SDK Manager 安装 Android 17（API 37）平台和 Android SDK Build-Tools 36.0.0。
@@ -168,17 +170,17 @@ adb shell 'am start -W -a android.intent.action.VIEW -c android.intent.category.
 
 ## API 模块与环境配置
 
-业务 appid 统一为 `BuildConfig.BUSINESS_APP_ID = 6007`，Android 包名仍是 `gc.cp.jsj`。原生内容模块不发起菜谱文字接口请求，仅通过 HTTPS 获取静态图片。
+业务 appid 统一从 `BuildConfig.BUSINESS_APP_ID` 读取，包名从所选应用的配置读取；默认简食记为 `6007 / gc.cp.jsj`，其他应用见 PACKAGING.md 对照表。原生内容模块不发起菜谱文字接口请求，仅通过 HTTPS 获取静态图片。
 
 | 构建变体 | 环境 | 命令 | APK 路径 |
 | --- | --- | --- | --- |
-| devDebug | 测试，业务体明文 | `./gradlew :app:assembleDevDebug` | `app/build/outputs/apk/dev/debug/app-dev-debug.apk` |
-| prodDebug | 正式，使用正式编解码协议 | `./gradlew :app:assembleProdDebug` | `app/build/outputs/apk/prod/debug/app-prod-debug.apk` |
-| prodRelease | 正式，Release | `./gradlew :app:assembleProdRelease` | `app/build/outputs/apk/prod/release/app-prod-release.apk` |
+| devDebug | 测试，业务体明文 | `./gradlew :app:assembleDevDebug` | `app/build/apps/jsj/outputs/apk/dev/debug/app-dev-debug.apk` |
+| prodDebug | 正式，使用正式编解码协议 | `./gradlew :app:assembleProdDebug` | `app/build/apps/jsj/outputs/apk/prod/debug/app-prod-debug.apk` |
+| prodRelease | 正式，Release | `./gradlew :app:assembleProdRelease` | `app/build/apps/jsj/outputs/apk/prod/release/app-prod-release.apk` |
 
-prodRelease 已通过本地配置绑定正式签名，生成的 APK 无需再次手动签名。Android Gradle 保留了以 test 开头的 flavor 名称，因此测试 flavor 命名为 dev；devRelease 已禁用。两个 Debug 变体沿用相同包名和调试签名，安装时互相覆盖；环境缓存通过独立 key 隔离。
+prodRelease 已通过本地配置绑定正式签名，生成的 APK 无需再次手动签名。Android Gradle 保留了以 test 开头的 flavor 名称，因此测试 flavor 命名为 dev；devRelease 已禁用。两个 Debug 变体沿用相同包名和所选应用签名，安装时互相覆盖；环境缓存通过独立 key 隔离。
 
-prodRelease 开启 R8 代码裁剪、混淆和资源裁剪（`minifyEnabled` / `shrinkResources`）；Debug 不启用。广告 SDK 的 consumer rules 与 `app/ads-proguard-rules.pro` 共同保留动态加载入口，`app/src/release/res/raw/jsj_ads_keep.xml` 补充官方 GroMore 资源白名单和优量汇、百度插件使用的资源；升级 SDK 时需要一起核对。每次发布请连同 APK 保存 `app/build/outputs/mapping/prodRelease/mapping.txt`，用于还原崩溃堆栈。真机回归需覆盖 OAID、启动风控、开屏及其他广告的加载、展示和下载流程。
+prodRelease 开启 R8 代码裁剪、混淆和资源裁剪（`minifyEnabled` / `shrinkResources`）；Debug 不启用。广告 SDK 的 consumer rules 与 `app/ads-proguard-rules.pro` 共同保留动态加载入口，`app/src/release/res/raw/jsj_ads_keep.xml` 补充官方 GroMore 资源白名单和优量汇、百度插件使用的资源；升级 SDK 时需要一起核对。每次发布请连同 APK 保存 `app/build/apps/jsj/outputs/mapping/prodRelease/mapping.txt`，用于还原崩溃堆栈。真机回归需覆盖 OAID、启动风控、开屏及其他广告的加载、展示和下载流程。
 
 环境在编译期固定，不从 storage 或运行时开关单独替换域名。`ApiEnvironment` 与 `ApiEndpoint` 一起决定域名、方法、路径、请求处理和响应处理；`prodDebug` 与 `prodRelease` 的协议相同，不能依据 `BuildConfig.DEBUG` 选择是否加密。
 
@@ -234,7 +236,7 @@ services.aggApi.getAdnConfig(params).whenComplete((data, error) -> {
 // 广告埋点：services.eventTrackingApi.reqAdTracking(events)  // events 是 JSONArray
 ```
 
-入口通过协议同意检查或携带 channel 后自动调用 getconfig，参数为本轮入口参数加 `{ "appId": 6007, "oaId": "获取到的 OAID 或空字符串" }`，随后初始化埋点、执行风控并上报结果事件。getAdnConfig、getadInfoList 和 reqAdTracking 仍由业务侧显式调用。接口层会快照调用时的 JSONObject / JSONArray，调用方随后修改原对象不会改变在途请求。网络回调在后台处理，UI 更新需要切回主线程。异常通过 CompletableFuture 返回，可沿 cause 链找到 `ApiException`，按 `HTTP`、`TRANSPORT`、`BUSINESS`、`PROTOCOL` 分类处理。
+入口通过协议同意检查或携带 channel 后自动调用 getconfig，参数为本轮入口参数加 `{ "appId": BuildConfig.BUSINESS_APP_ID, "oaId": "获取到的 OAID 或空字符串" }`，随后初始化埋点、执行风控并上报结果事件。getAdnConfig、getadInfoList 和 reqAdTracking 仍由业务侧显式调用。接口层会快照调用时的 JSONObject / JSONArray，调用方随后修改原对象不会改变在途请求。网络回调在后台处理，UI 更新需要切回主线程。异常通过 CompletableFuture 返回，可沿 cause 链找到 `ApiException`，按 `HTTP`、`TRANSPORT`、`BUSINESS`、`PROTOCOL` 分类处理。
 
 ### 请求头和编解码
 

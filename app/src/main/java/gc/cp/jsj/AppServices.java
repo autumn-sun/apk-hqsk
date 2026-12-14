@@ -56,7 +56,7 @@ public final class AppServices {
             if (state.status() == gc.cp.jsj.ads.core.AdSdkState.Status.FAILED) {
                 AppLog.e(AppLog.Category.ADS_INIT, "sdk.state", detail);
             } else AppLog.d(AppLog.Category.ADS_INIT, "sdk.state", detail);
-        });
+        }, gc.cp.jsj.ads.config.AdSdkConfig.ENABLED);
         ApiClient client = new ApiClient(environment, device,
                 new RequestHeaders(BuildConfig.BUSINESS_APP_ID, BuildConfig.VERSION_NAME,
                         ProtocolSecrets.authorizationSuffix(), device),

@@ -10,6 +10,9 @@ local.properties
 *.pfx
 keystore.properties
 signing.properties
+packaging.local.properties
+/release/
+__pycache__/
 *.apk
 *.aab
 *.idsig
@@ -17,3 +20,5 @@ app/release/
 app/debug/
 app/prod/
 app/dev/
+
+本地文档/

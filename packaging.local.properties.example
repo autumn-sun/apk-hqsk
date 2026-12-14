@@ -1,0 +1,3 @@
+# Copy to packaging.local.properties (gitignored), then Sync Gradle in Android Studio.
+# Command-line -PappKey always takes precedence over this local selection.
+appKey=jsj

@@ -11,7 +11,7 @@ import java.util.*;
 import static org.junit.Assert.*;
 
 public final class RecipeCatalogTest {
-    private final Path assets = Paths.get("src/main/assets");
+    private final Path assets = Paths.get("../businesses/recipe/src/main/assets");
     private RecipeCatalog catalog() throws Exception { return new RecipeCatalog(Files.readString(assets.resolve("recipe/data.json"))); }
 
     @Test public void recipeTextStaysLocalButEveryImageUsesTheOriginalHttpsOrigin() throws Exception {

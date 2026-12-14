@@ -1,0 +1,14 @@
+{
+  "type": "recipe",
+  "applicationId": "com.yy.hqsk",
+  "appName": "环球食客",
+  "versionName": "1.00.10",
+  "versionCode": 10010,
+  "businessAppId": 2009,
+  "gromoreAppId": "",
+  "scheme": "com.yy.hqsk",
+  "privacyUrl": "https://static.yuyongcompany.com/apk/agreement/shyuyong/PrivacyAgreement.html",
+  "userAgreementUrl": "https://static.yuyongcompany.com/apk/agreement/shyuyong/UserAgreement.html",
+  "privacyAppNameQuery": true,
+  "signingKey": "com.yy.hqsk"
+}

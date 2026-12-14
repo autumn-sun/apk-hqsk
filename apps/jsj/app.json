@@ -1,0 +1,14 @@
+{
+  "type": "recipe",
+  "applicationId": "gc.cp.jsj",
+  "appName": "简食记",
+  "versionName": "1.00.12",
+  "versionCode": 10012,
+  "businessAppId": 6007,
+  "gromoreAppId": "5944950",
+  "scheme": "gc.cp.jsj",
+  "privacyUrl": "https://static.yuyongcompany.com/apk/agreement/hngc/PrivacyAgreement.html",
+  "userAgreementUrl": "https://static.yuyongcompany.com/apk/agreement/hngc/UserAgreement.html",
+  "privacyAppNameQuery": true,
+  "signingKey": "gc.cp.jsj"
+}

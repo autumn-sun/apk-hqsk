@@ -12,6 +12,32 @@ public final class LaunchReadinessGateTest {
     private static final AdSdkState READY = new AdSdkState(AdSdkState.Status.READY, 0, "");
     private static final AdSdkState FAILED = new AdSdkState(AdSdkState.Status.FAILED, 42, "SDK failed");
 
+    @Test public void disabledSdkStillRequiresContentAndRiskButHasNoFiveSecondWait() {
+        Scenario s = new Scenario();
+        s.sdk.complete(new AdSdkState(AdSdkState.Status.DISABLED, 0, "No app ID"));
+        assertEquals(0, s.proceeds.get());
+        s.risk.complete(false);
+        assertEquals(1, s.proceeds.get());
+        assertEquals(0, s.clock.pending());
+        assertEquals(0, s.gate.sdkWaitDeadlineMillis());
+        assertFalse(s.sdk.join().ready());
+    }
+
+    @Test public void queuedDisabledNotificationSkipsWaitWithoutBypassingContent() {
+        Clock clock = new Clock(); AtomicInteger proceeds = new AtomicInteger();
+        java.util.ArrayDeque<Runnable> uiQueue = new java.util.ArrayDeque<>();
+        var sdk = CompletableFuture.completedFuture(new AdSdkState(AdSdkState.Status.DISABLED, 0, ""));
+        var gate = new LaunchReadinessGate(5000, clock, uiQueue::add, () -> clock.now,
+                6000, proceeds::incrementAndGet, ignored -> {});
+        gate.waitForStartup(sdk, CompletableFuture.completedFuture(false));
+        assertEquals(0, proceeds.get());
+        gate.contentReady();
+        assertEquals(1, proceeds.get()); assertEquals(0, clock.pending());
+        assertEquals(0, gate.sdkWaitDeadlineMillis());
+        while (!uiQueue.isEmpty()) uiQueue.remove().run();
+        assertEquals(1, proceeds.get());
+    }
+
     private static final class Clock implements LaunchReadinessGate.Scheduler {
         private static final class Task {
             long due; Runnable action; boolean cancelled, executed;

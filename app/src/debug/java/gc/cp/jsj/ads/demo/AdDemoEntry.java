@@ -82,7 +82,7 @@ public final class AdDemoEntry implements AutoCloseable {
         if (bottom != size.bottomMargin || right != size.rightMargin) bubble.setLayoutParams(size);
     }
     private int minimumBottom() {
-        View tabs = root.findViewById(R.id.recipe_tabs);
+        View tabs = root.findViewWithTag("ad_demo_bottom_bar");
         int height = tabs != null && tabs.getHeight() > 0 ? tabs.getHeight() : dp(62);
         return safeBottom + height + dp(13);
     }

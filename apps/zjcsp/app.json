@@ -1,0 +1,14 @@
+{
+  "type": "recipe",
+  "applicationId": "android.quickapp.Fingertip",
+  "appName": "指尖厨神谱",
+  "versionName": "1.00.10",
+  "versionCode": 10010,
+  "businessAppId": 1000,
+  "gromoreAppId": "",
+  "scheme": "android.quickapp.Fingertip",
+  "privacyUrl": "https://static.yuyongcompany.com/apk/agreement/shyaoyu/PrivacyAgreement.html",
+  "userAgreementUrl": "https://static.yuyongcompany.com/apk/agreement/shyaoyu/UserAgreement.html",
+  "privacyAppNameQuery": true,
+  "signingKey": "android.quickapp.Fingertip"
+}

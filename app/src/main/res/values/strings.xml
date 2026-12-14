@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">简食记</string>
     <string name="home">首页</string>
     <string name="categories">分类</string>
     <string name="health">健康</string>

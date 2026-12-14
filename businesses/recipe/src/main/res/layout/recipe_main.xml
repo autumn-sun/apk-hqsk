@@ -17,6 +17,7 @@
         android:background="@color/recipe_border" />
     <LinearLayout
         android:id="@+id/recipe_tabs"
+        android:tag="ad_demo_bottom_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
