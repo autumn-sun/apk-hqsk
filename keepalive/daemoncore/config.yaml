@@ -1,0 +1,43 @@
+# 替换目标列表，支持注释
+#includePatterns 支持：
+#    "*" → 全部类
+#    "com.*" / "com.xxx.*" → 包下所有类
+#    "com.xxx.MyClass" → 精确类名
+#excludePatterns 支持：
+#    "!com.xxx.MyClass" → 排除指定类
+#    "!*.BuildConfig" → 排除全部 BuildConfig 类
+#    "!com.xxx.*" → 排除包下所有类
+targets:
+#  - "com.my.testnativelib.*"
+#  - "!com.my.testKotlin.add"
+# - "com.blankj.utilcode.util.IProvider"
+# - "com.blankj.utilcode.util.TestService"
+# - "!*.BuildConfig"
+ - "*"
+# - "com.blankj.utilcode.util.StringFog"
+ - "com.phoenix.core.client.IClientApp"
+ - "com.phoenix.core.client.ICoreManager"
+#  - "!com.blankj.utilcode.util.NativeHelper"
+ - "!com.phoenix.core.DaemonHolder"
+# - "com.blankj.utilcode.util.NativeHelper -> com.blankj.utilcode.util.NativeHelper"  # 定向映射
+
+
+sourceDirs:
+  - "src/main/java"
+  - "src/main/kotlin"
+#  - "src/main/aidl"
+
+jarFiles:
+ - "libs/*.jar"
+aarFiles:
+ - "libs/*.aar"
+
+options:
+ - "versionUpdate=false"
+ - "log=false"
+ - "channel=Vivo"
+# XiaoMi
+# Vivo
+# Oppo
+# HuaWei
+# Honor

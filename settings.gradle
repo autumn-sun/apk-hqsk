@@ -19,3 +19,5 @@ dependencyResolutionManagement {
 
 rootProject.name = 'GlobalRecipeAndroid'
 include ':app'
+include ':keepalive:daemoncore'
+include ':keepalive:accounts'

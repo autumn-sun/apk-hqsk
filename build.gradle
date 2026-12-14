@@ -1,3 +1,30 @@
+// KeepAliveX-aligned root: stringfog classpath + shared ext. applicationId stays fixed.
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        // Same stack as KeepAliveX/build.gradle (bump to 5.2.0 for AGP9).
+        classpath 'com.github.megatronking.stringfog:gradle-plugin:5.2.0'
+        classpath 'com.github.megatronking.stringfog:xor:5.0.0'
+    }
+}
+
 plugins {
     id 'com.android.application' version '9.1.1' apply false
+    id 'com.android.library' version '9.1.1' apply false
 }
+
+ext {
+    minSdkVersion = 26
+    compileSdkVersion = 37
+    targetSdkVersion = 30
+    ndkVersion = '26.1.10909125'
+}
+
+// Fixed applicationId. Custom actions are randomized separately.
+apply from: rootProject.file('gradleDir/randomApplicationId.gradle')
+// asmzhang ManifestUpdater replaceMap 补全（与 KeepAliveX/build.gradle 同模式）
+apply from: rootProject.file('gradleDir/manifestReplaceMapPatch.gradle')

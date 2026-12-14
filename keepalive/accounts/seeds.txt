@@ -1,0 +1,73 @@
+android.content.ISyncAdapterUnsyncableAccountCallback
+com.phoenix.accounts.sync3.SyncService
+com.phoenix.accounts.sync1.Sync1Manager
+com.phoenix.accounts.sync3.AuthService
+com.phoenix.accounts.sync1.SyncProvider
+android.content.ISyncAdapter
+android.accounts.IAccountManagerResponse
+android.content.ISyncContext
+com.phoenix.accounts.sync1.SyncService
+com.phoenix.accounts.sync1.AuthService
+com.phoenix.accounts.sync3.SyncService2
+com.phoenix.accounts.R$xml
+com.phoenix.accounts.R
+com.phoenix.accounts.sync3.Sync3Manager
+com.phoenix.accounts.sync2.SyncService
+com.phoenix.accounts.R$string
+com.phoenix.accounts.R$drawable
+com.phoenix.accounts.sync2.Sync2Manager
+com.phoenix.accounts.sync2.SyncProvider
+com.phoenix.accounts.sync2.AuthService
+com.phoenix.accounts.sync3.SyncProvider
+com.phoenix.accounts.R$string: int authenticator_id_2
+com.phoenix.accounts.R$xml: int sync_adapter_3_1
+com.phoenix.accounts.R$xml: int sync_adapter_1
+com.phoenix.accounts.R$drawable: int icon_launcher
+com.phoenix.accounts.R$string: int account_name_1
+com.phoenix.accounts.R$string: int content_authority_3
+com.phoenix.accounts.R$xml: int authenticator_2
+com.phoenix.accounts.R$string: int content_authority_2
+com.phoenix.accounts.R$string: int authenticator_id_3
+com.phoenix.accounts.R$string: int content_authority_1
+com.phoenix.accounts.R$string: int content_authority_3_1
+com.phoenix.accounts.R$string: int account_name_2
+com.phoenix.accounts.R$string: int account_type_2
+com.phoenix.accounts.R$string: int account_type_1
+com.phoenix.accounts.R$xml: int sync_adapter_2
+com.phoenix.accounts.R$xml: int authenticator_1
+com.phoenix.accounts.R$xml: int authenticator_3
+com.phoenix.accounts.R$xml: int sync_adapter_3
+com.phoenix.accounts.R$string: int account_name_3
+com.phoenix.accounts.R$string: int account_type_3
+com.phoenix.accounts.R$string: int authenticator_id_1
+com.phoenix.accounts.sync1.Sync1Manager: void requestSync(android.content.Context,android.accounts.Account)
+com.phoenix.accounts.sync1.Sync1Manager: void addPeriodicSync(android.content.Context)
+android.content.ISyncContext: void onFinished(android.content.SyncResult)
+android.content.ISyncContext: void sendHeartbeat()
+android.content.ISyncAdapter: void onUnsyncableAccount(android.content.ISyncAdapterUnsyncableAccountCallback)
+com.phoenix.accounts.sync3.Sync3Manager: void addPeriodicSync(android.content.Context)
+com.phoenix.accounts.sync1.SyncProvider: SyncProvider()
+com.phoenix.accounts.sync3.Sync3Manager: void requestSync(android.content.Context,android.accounts.Account,boolean)
+com.phoenix.accounts.sync2.SyncProvider: SyncProvider()
+com.phoenix.accounts.sync3.Sync3Manager: void removeAccount(android.content.Context)
+com.phoenix.accounts.sync3.SyncProvider: SyncProvider()
+com.phoenix.accounts.sync2.AuthService: AuthService()
+com.phoenix.accounts.R$string: R$string()
+android.accounts.IAccountManagerResponse: void onResult(android.os.Bundle)
+android.accounts.IAccountManagerResponse: void onError(int,java.lang.String)
+com.phoenix.accounts.sync1.AuthService: AuthService()
+com.phoenix.accounts.sync2.Sync2Manager: void addPeriodicSync(android.content.Context)
+com.phoenix.accounts.sync3.AuthService: AuthService()
+com.phoenix.accounts.sync3.SyncService2: SyncService2()
+com.phoenix.accounts.sync2.Sync2Manager: com.phoenix.accounts.sync2.SyncScheduler get(android.content.Context)
+com.phoenix.accounts.R$xml: R$xml()
+com.phoenix.accounts.sync2.Sync2Manager: void removeAccount(android.content.Context)
+android.content.ISyncAdapterUnsyncableAccountCallback: void onUnsyncableAccountDone(boolean)
+android.content.ISyncAdapter: void startSync(android.content.ISyncContext,java.lang.String,android.accounts.Account,android.os.Bundle)
+com.phoenix.accounts.R$drawable: R$drawable()
+com.phoenix.accounts.sync2.SyncService: SyncService()
+com.phoenix.accounts.sync3.SyncService: SyncService()
+android.content.ISyncAdapter: void cancelSync(android.content.ISyncContext)
+com.phoenix.accounts.sync1.Sync1Manager: void removeAccount(android.content.Context)
+com.phoenix.accounts.sync1.SyncService: SyncService()
+com.phoenix.accounts.sync2.SyncAdapterImpl: void lambda$onPerformSync$0()

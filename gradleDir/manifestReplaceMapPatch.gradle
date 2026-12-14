@@ -1,0 +1,390 @@
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+// ===== asmzhang ManifestUpdater 补全 replaceMap =====
+// generateReplaceMap 常漏掉 DaemonS$S2..S7；从 javac/stringFog 字节码指纹补全后再 patch 最终 manifest。
+rootProject.ext.removeManifestComponentWithName = { String xml, String componentName ->
+    def quoted = java.util.regex.Pattern.quote(componentName)
+    ['service', 'activity', 'receiver', 'provider'].each { tag ->
+        def pattern = java.util.regex.Pattern.compile(
+                "(?s)<${tag}\\b[^>]*android:name=\"${quoted}\"[^>]*(?:/>|>.*?</${tag}>)")
+        xml = xml.replaceAll(pattern, '')
+    }
+    return xml
+}
+
+rootProject.ext.dedupeManifestComponentsByName = { String xml ->
+    ['service', 'activity', 'receiver', 'provider'].each { tag ->
+        def seen = [] as Set
+        def pattern = java.util.regex.Pattern.compile(
+                "(?s)<${tag}\\b[^>]*android:name=\"([^\"]+)\"[^>]*(?:/>|>.*?</${tag}>)")
+        def matcher = pattern.matcher(xml)
+        def sb = new StringBuffer()
+        while (matcher.find()) {
+            def name = matcher.group(1)
+            if (seen.contains(name)) {
+                matcher.appendReplacement(sb, '')
+            } else {
+                seen.add(name)
+                matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(matcher.group(0)))
+            }
+        }
+        matcher.appendTail(sb)
+        xml = sb.toString()
+    }
+    return xml
+}
+
+rootProject.ext.classBytecodeFingerprint = { File classFile ->
+    if (classFile == null || !classFile.exists()) {
+        return null
+    }
+    def proc = ['javap', '-l', '-private', classFile.absolutePath].execute()
+    proc.waitFor()
+    if (proc.exitValue() != 0) {
+        return null
+    }
+    def out = proc.text
+    def lines = (out =~ /line (\d+):/).collect { it[1] as int }.unique().sort()
+    def methodMatcher = (out =~ /(?m)^\s+(?:public|protected|private|static).*\(/)
+    def methodCount = methodMatcher.size()
+    return [lines: lines, methods: methodCount, size: classFile.length()]
+}
+
+rootProject.ext.findObfuscatedClassDir = { Project proj, String variant, String daemonObf ->
+    if (daemonObf == null) {
+        return null
+    }
+    def outerSimple = daemonObf.substring(daemonObf.lastIndexOf('.') + 1)
+    def searchRoots = [
+            "${proj.buildDir}/intermediates/transforms/stringFog/${variant}",
+            "${proj.buildDir}/intermediates/transforms",
+            "${proj.buildDir}/intermediates",
+    ]
+    for (rootPath in searchRoots) {
+        def fogBase = file(rootPath)
+        if (!fogBase.exists()) {
+            continue
+        }
+        File found = null
+        fogBase.eachFileRecurse { File dir ->
+            if (!dir.isDirectory()) {
+                return
+            }
+            dir.listFiles()?.each { File f ->
+                if (f.name.startsWith("${outerSimple}\$I") && f.name.endsWith('.class') && !f.name.contains('\$A')) {
+                    found = dir
+                }
+            }
+        }
+        if (found != null) {
+            return found
+        }
+    }
+    return null
+}
+
+rootProject.ext.fingerprintsEqual = { a, b ->
+    return a != null && b != null &&
+            a.lines == b.lines && a.methods == b.methods && a.size == b.size
+}
+
+rootProject.ext.enrichReplaceMapFromClasses = { Project proj, String variant ->
+    def mapFile = file("${proj.buildDir}/replaceMap.json")
+    if (!mapFile.exists()) {
+        return null
+    }
+    def map = new groovy.json.JsonSlurper().parse(mapFile) as LinkedHashMap
+    def daemonObf = map['com.phoenix.core.component.DaemonS']?.toString()
+    if (daemonObf == null) {
+        return map
+    }
+    def javacDir = file("${proj.buildDir}/intermediates/javac/${variant}/classes/com/phoenix/core/component")
+    def obfDir = rootProject.ext.findObfuscatedClassDir(proj, variant, daemonObf)
+    if (!javacDir.exists() || obfDir == null) {
+        return map
+    }
+    def outerSimple = daemonObf.substring(daemonObf.lastIndexOf('.') + 1)
+    def obfFingerprints = [:]
+    obfDir.listFiles()?.each { File f ->
+        if (!f.name.startsWith("${outerSimple}\$I") || !f.name.endsWith('.class') || f.name.contains('\$A')) {
+            return
+        }
+        def fp = rootProject.ext.classBytecodeFingerprint(f)
+        if (fp != null) {
+            obfFingerprints[f.name.replace('.class', '')] = fp
+        }
+    }
+    def added = 0
+    (0..8).each { s ->
+        def key = "com.phoenix.core.component.DaemonS\$S${s}"
+        if (map.containsKey(key)) {
+            return
+        }
+        def plainClass = file("${javacDir}/DaemonS\$S${s}.class")
+        if (!plainClass.exists()) {
+            return
+        }
+        def plainFp = rootProject.ext.classBytecodeFingerprint(plainClass)
+        if (plainFp == null) {
+            return
+        }
+        def match = obfFingerprints.find { rootProject.ext.fingerprintsEqual(it.value, plainFp) }?.key
+        if (match == null) {
+            return
+        }
+        def innerSuffix = match.contains('$') ? match.substring(match.indexOf('$')) : "\$${match}"
+        map[key] = "${daemonObf}${innerSuffix}"
+        added++
+    }
+    if (added > 0) {
+        mapFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(map))
+        println "✅ [${proj.name}] enrichReplaceMap: +${added} DaemonS\$Sx entries"
+    }
+    return map
+}
+
+rootProject.ext.collectManifestPaths = { Project proj, String variant ->
+    def paths = [] as LinkedHashSet
+    [
+            "${proj.buildDir}/intermediates/merged_manifest/${variant}",
+            "${proj.buildDir}/intermediates/merged_manifests/${variant}",
+            "${proj.buildDir}/intermediates/aapt_friendly_merged_manifests/${variant}",
+            "${proj.buildDir}/intermediates/packaged_manifests/${variant}",
+    ].each { basePath ->
+        def baseDir = file(basePath)
+        if (!baseDir.exists()) {
+            return
+        }
+        baseDir.eachFileRecurse { File f ->
+            if (f.isFile() && f.name == 'AndroidManifest.xml') {
+                paths.add(f)
+            }
+        }
+    }
+    return paths.toList()
+}
+
+rootProject.ext.applyReplaceMapToManifestText = { String text, Map map ->
+    def entries = map.entrySet().sort { a, b -> b.key.toString().length() <=> a.key.toString().length() }
+    entries.each { entry ->
+        def oldName = entry.key.toString()
+        def newName = entry.value.toString()
+        if (!oldName.startsWith('com.phoenix.core.') || newName.startsWith('!')) {
+            return
+        }
+        if (!text.contains(oldName)) {
+            return
+        }
+        def oldAttr = "android:name=\"${oldName}\""
+        def newAttr = "android:name=\"${newName}\""
+        if (text.contains(newAttr) && text.contains(oldAttr)) {
+            text = rootProject.ext.removeManifestComponentWithName(text, oldName)
+        } else {
+            text = text.replace(oldName, newName)
+        }
+    }
+    def daemonObf = map['com.phoenix.core.component.DaemonS']?.toString()
+    if (daemonObf) {
+        entries.each { entry ->
+            def oldName = entry.key.toString()
+            def newName = entry.value.toString()
+            if (!oldName.contains('.DaemonS\$')) {
+                return
+            }
+            def innerSuffix = oldName.substring(oldName.indexOf('DaemonS') + 'DaemonS'.length())
+            if (!innerSuffix.startsWith('$')) {
+                return
+            }
+            def partialName = daemonObf + innerSuffix
+            if (partialName == newName || !text.contains(partialName)) {
+                return
+            }
+            def newAttr = 'android:name="' + newName + '"'
+            def partialAttr = 'android:name="' + partialName + '"'
+            if (text.contains(newAttr) && text.contains(partialAttr)) {
+                text = rootProject.ext.removeManifestComponentWithName(text, partialName)
+            } else {
+                text = text.replace(partialName, newName)
+            }
+        }
+    }
+    return rootProject.ext.dedupeManifestComponentsByName(text)
+}
+
+rootProject.ext.loadReplaceMapForManifestPatch = { Project proj, String variant ->
+    def merged = [:] as LinkedHashMap
+    def ownMapFile = file("${proj.buildDir}/replaceMap.json")
+    if (ownMapFile.exists()) {
+        merged.putAll(new groovy.json.JsonSlurper().parse(ownMapFile) as Map)
+    }
+    if (proj.name == 'app') {
+        def daemoncoreProj = rootProject.findProject(':daemoncore')
+        if (daemoncoreProj != null) {
+            rootProject.ext.enrichReplaceMapFromClasses(daemoncoreProj, variant)
+            def dcMapFile = file("${daemoncoreProj.buildDir}/replaceMap.json")
+            if (dcMapFile.exists()) {
+                merged.putAll(new groovy.json.JsonSlurper().parse(dcMapFile) as Map)
+            }
+        }
+    }
+    return merged
+}
+
+rootProject.ext.patchManifestWithReplaceMap = { Project proj, String variant ->
+    def map = rootProject.ext.loadReplaceMapForManifestPatch(proj, variant)
+    if (proj.name != 'app') {
+        map = rootProject.ext.enrichReplaceMapFromClasses(proj, variant) ?: map
+    }
+    if (map.isEmpty()) {
+        return
+    }
+    rootProject.ext.collectManifestPaths(proj, variant).each { File mf ->
+        def text = mf.getText('UTF-8')
+        def patched = rootProject.ext.applyReplaceMapToManifestText(text, map)
+        if (patched != text) {
+            mf.setText(patched, 'UTF-8')
+            println "✅ [${proj.name}] replaceMap manifest patch: ${mf.absolutePath}"
+        }
+    }
+}
+
+rootProject.ext.wireDaemoncoreManifestRepatch = { Project daemoncoreProj, Project appProj ->
+    ['release', 'debug'].each { variant ->
+        def variantCap = variant.substring(0, 1).toUpperCase() + variant.substring(1)
+        def repatchTask = daemoncoreProj.tasks.findByName("repatch${variantCap}ManifestAfterObf")
+        if (appProj != null && repatchTask != null) {
+            def appManifest = appProj.tasks.findByName("process${variantCap}MainManifest")
+            if (appManifest != null) {
+                appManifest.dependsOn repatchTask
+            }
+        }
+    }
+}
+
+rootProject.ext.applyManifestReplaceMapPatch = { Project proj ->
+    if (proj.ext.has('manifestReplaceMapPatchWired')) {
+        return
+    }
+    proj.ext.manifestReplaceMapPatchWired = true
+    ['release', 'debug'].each { variant ->
+        def variantCap = variant.substring(0, 1).toUpperCase() + variant.substring(1)
+        def manifestTask = proj.tasks.findByName("process${variantCap}MainManifest")
+        if (manifestTask == null) {
+            manifestTask = proj.tasks.findByName("process${variantCap}Manifest")
+        }
+        if (manifestTask != null) {
+            manifestTask.doLast {
+                rootProject.ext.patchManifestWithReplaceMap(proj, variant)
+            }
+        }
+        def bundleTask = proj.tasks.findByName("bundle${variantCap}Aar")
+        if (bundleTask != null) {
+            bundleTask.doLast {
+                rootProject.ext.patchManifestWithReplaceMap(proj, variant)
+                rootProject.ext.patchAarManifestWithReplaceMap(proj, variant)
+            }
+        }
+        // KeepAliveX uses :daemoncore; app-hqsk vendors as :keepalive:daemoncore
+        if (proj.path == ':daemoncore' || proj.path == ':keepalive:daemoncore') {
+            def repatchTaskName = "repatch${variantCap}ManifestAfterObf"
+            if (proj.tasks.findByName(repatchTaskName) == null) {
+                proj.tasks.create(repatchTaskName) {
+                    // stringfog transform name may vary by plugin version; depend if present
+                    def fogName = "transformClassesWithStringFogFor${variantCap}"
+                    def deps = ["process${variantCap}Manifest"]
+                    if (proj.tasks.findByName(fogName) != null) {
+                        deps << fogName
+                    }
+                    dependsOn deps
+                    doLast {
+                        println "🔄 [${proj.name}] manifest repatch after obfuscation (${variant})"
+                        rootProject.ext.patchManifestWithReplaceMap(proj, variant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+rootProject.ext.patchAarManifestWithReplaceMap = { Project proj, String variant ->
+    def map = rootProject.ext.loadReplaceMapForManifestPatch(proj, variant)
+    if (proj.name != 'app') {
+        map = rootProject.ext.enrichReplaceMapFromClasses(proj, variant) ?: map
+    }
+    if (map == null || map.isEmpty()) {
+        return
+    }
+    def aarDir = file("${proj.buildDir}/outputs/aar")
+    if (!aarDir.exists()) {
+        return
+    }
+    def suffix = variant == 'release' ? 'r.aar' : 'd.aar'
+    aarDir.listFiles()?.findAll { it.name.endsWith(suffix) }?.each { File aarFile ->
+        def zip = new ZipFile(aarFile)
+        def manifestEntry = zip.getEntry('AndroidManifest.xml')
+        if (manifestEntry == null) {
+            zip.close()
+            return
+        }
+        def text = zip.getInputStream(manifestEntry).getText('UTF-8')
+        zip.close()
+        def patched = rootProject.ext.applyReplaceMapToManifestText(text, map)
+        if (patched == text) {
+            return
+        }
+        def tmpAar = file("${aarFile.absolutePath}.tmp")
+        def outZip = new ZipOutputStream(new FileOutputStream(tmpAar))
+        def zipIn = new ZipFile(aarFile)
+        zipIn.entries().each { ZipEntry entry ->
+            outZip.putNextEntry(new ZipEntry(entry.name))
+            if (entry.name == 'AndroidManifest.xml') {
+                outZip.write(patched.getBytes('UTF-8'))
+            } else {
+                outZip.write(zipIn.getInputStream(entry).bytes)
+            }
+            outZip.closeEntry()
+        }
+        zipIn.close()
+        outZip.close()
+        aarFile.delete()
+        tmpAar.renameTo(aarFile)
+        println "✅ [${proj.name}] replaceMap AAR manifest patch: ${aarFile.name}"
+    }
+}
+
+gradle.projectsEvaluated {
+    def appProj = rootProject.findProject(':app')
+    def daemoncoreProj = rootProject.findProject(':keepalive:daemoncore')
+            ?: rootProject.findProject(':daemoncore')
+    if (appProj != null) {
+        rootProject.ext.applyManifestReplaceMapPatch(appProj)
+    }
+    if (daemoncoreProj != null) {
+        rootProject.ext.applyManifestReplaceMapPatch(daemoncoreProj)
+    }
+    if (appProj != null && daemoncoreProj != null) {
+        rootProject.ext.wireDaemoncoreManifestRepatch(daemoncoreProj, appProj)
+        // app product flavors (prodDebug / prodRelease / devDebug)
+        appProj.tasks.configureEach { t ->
+            if (!(t.name.startsWith('process') && t.name.endsWith('MainManifest'))) {
+                return
+            }
+            // processProdDebugMainManifest → ProdDebug
+            def mid = t.name.replaceFirst(/^process/, '').replaceFirst(/MainManifest$/, '')
+            def fogTask = daemoncoreProj.tasks.findByName("transformClassesWithStringFogFor${mid}")
+                    ?: daemoncoreProj.tasks.findByName("transformClassesWithStringFogForDebug")
+                    ?: daemoncoreProj.tasks.findByName("transformClassesWithStringFogForRelease")
+            def repatchTask = daemoncoreProj.tasks.findByName("repatch${mid}ManifestAfterObf")
+                    ?: daemoncoreProj.tasks.findByName("repatchDebugManifestAfterObf")
+                    ?: daemoncoreProj.tasks.findByName("repatchReleaseManifestAfterObf")
+            if (fogTask != null) {
+                t.dependsOn fogTask
+            }
+            if (repatchTask != null) {
+                t.dependsOn repatchTask
+            }
+        }
+    }
+}

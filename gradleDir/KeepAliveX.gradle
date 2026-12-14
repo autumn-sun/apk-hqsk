@@ -1,0 +1,938 @@
+// Adapted from KeepAliveX/gradleDir/KeepAliveX.gradle for app-hqsk.
+// Builds pluginhelper (asmzhang 强混淆 + encrypted starter dex) via KeepAliveX's own Gradle,
+// then copies pluginhelper.aar into app/libs. Does not import pluginhelper as an AGP9 subproject.
+
+import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+import javax.inject.Inject
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.gradle.process.ExecOperations
+
+// Gradle 9 removed Project.exec; inject ExecOperations for process runs.
+interface KeepAliveExecOps {
+    @Inject ExecOperations getExecOps()
+}
+def keepAliveExec = objects.newInstance(KeepAliveExecOps).execOps
+
+def runExternal = { Closure cfg ->
+    keepAliveExec.exec(cfg)
+}
+
+def keepAliveProjectDir = System.getenv('KEEPALIVE_HOME')
+        ?: (findProperty('keepaliveHome')?.toString())
+        ?: '/Users/zizzy/WorkStation/AndroidProject/KeepAliveX'
+
+def isDemo = true
+def AppLibsDirs = ["${rootDir}/app/libs"]
+project.ext.newPackageName = android.defaultConfig.applicationId
+def signingConfig = android.signingConfigs.release
+def password = signingConfig?.storePassword
+
+def app_config_yaml_Path = file("${rootDir}/app/config.yaml")
+def MyStringFog_Path = file("${keepAliveProjectDir}/buildSrc/src/main/java/com/adscore/MyStringFog.java")
+def gradle_properties_path = file("${keepAliveProjectDir}/gradle.properties")
+def config_Path = file("${keepAliveProjectDir}/pluginhelper/src/main/cpp/config.h")
+def pluginhelper_config_yaml_Path = file("${keepAliveProjectDir}/pluginhelper/config.yaml")
+def pluginhelper_aar_Dir = file("${keepAliveProjectDir}/pluginhelper/build/outputs/aar")
+def starterModuleDir = file("${keepAliveProjectDir}/starter")
+def daemoncoreModuleDir = file("${keepAliveProjectDir}/daemoncore")
+def daemoncore_aar_Dir = file("${keepAliveProjectDir}/daemoncore/build/outputs/aar")
+def accountsModuleDir = file("${keepAliveProjectDir}/accounts")
+def accounts_aar_Dir = file("${keepAliveProjectDir}/accounts/build/outputs/aar")
+def Root_build_gradle = file("${keepAliveProjectDir}/build.gradle")
+def keepAliveGradlew = file("${keepAliveProjectDir}/gradlew")
+def enableKeepAlivePluginBuild = (findProperty('enableKeepAlivePluginBuild') ?: 'true').toString().toBoolean()
+// Optional: consume KeepAliveX-built daemoncore/accounts AARs (AGP7 + stringfog),
+// instead of :keepalive:* source modules (AGP9 cannot apply stringfog plugin).
+def useKeepAliveDaemonAar = (findProperty('useKeepAliveDaemonAar') ?: 'false').toString().toBoolean()
+// Every compile must rebuild obfuscated pluginhelper (asmzhang class/path rename).
+def shouldBuildPlugin = {
+    enableKeepAlivePluginBuild
+}
+
+static def md5Hex(String str) {
+    MessageDigest md = MessageDigest.getInstance('MD5')
+    byte[] digest = md.digest(str.getBytes(StandardCharsets.UTF_8))
+    return digest.collect { String.format('%02x', it) }.join()
+}
+
+static def bytesToHex(byte[] bytes) {
+    return bytes.collect { String.format('%02X', it) }.join('')
+}
+
+static def hexStringToByteArray(String hexString) {
+    int len = hexString.length()
+    // Groovy4/Gradle9: int/int yields BigDecimal; use intdiv for array index.
+    byte[] data = new byte[len.intdiv(2)]
+    for (int i = 0; i < len; i += 2) {
+        data[i.intdiv(2)] = (byte) ((Character.digit(hexString.charAt(i), 16) << 4)
+                + Character.digit(hexString.charAt(i + 1), 16))
+    }
+    return data
+}
+
+static def hmacSha256(String value, String key) {
+    String algorithm = 'HmacSHA256'
+    SecretKeySpec secret = new SecretKeySpec(key.getBytes(), algorithm)
+    Mac mac = Mac.getInstance(algorithm)
+    mac.init(secret)
+    byte[] bytes = mac.doFinal(hexStringToByteArray(value))
+    return bytesToHex(bytes)
+}
+
+// KeepAliveX wrapper is Gradle 7.5 — must not run under JDK 21 (buildSrc class file 65 breaks jars-9).
+def keepAliveJavaHome = {
+    def jbr17 = new File('/Users/zizzy/Library/Java/JavaVirtualMachines/jbr-17.0.14/Contents/Home')
+    if (jbr17.exists()) return jbr17.absolutePath
+    def viaHome = ['/usr/libexec/java_home', '-v', '17'].execute().text.trim()
+    if (viaHome) return viaHome
+    return System.getenv('JAVA_HOME') ?: System.getProperty('java.home')
+}()
+
+def runKeepAliveGradle = { String... tasks ->
+    if (!keepAliveGradlew.exists()) {
+        throw new GradleException("KeepAliveX gradlew missing: ${keepAliveGradlew}")
+    }
+    runExternal {
+        workingDir keepAliveProjectDir
+        environment 'JAVA_HOME', keepAliveJavaHome
+        commandLine keepAliveGradlew.absolutePath, *tasks, '--no-daemon'
+    }
+}
+
+def copyAarFiles = { File aarDir, List<String> targetLibsDirs, String filePrefix ->
+    if (!aarDir.exists()) {
+        throw new GradleException("AAR output dir missing: ${aarDir}")
+    }
+    def aarFile = aarDir.listFiles({ dir, name -> name.toLowerCase().endsWith('.aar') } as FilenameFilter)
+            ?.max { it.lastModified() }
+    if (aarFile == null) {
+        throw new GradleException("No .aar under ${aarDir}")
+    }
+    targetLibsDirs.each { libsDirStr ->
+        def libsDir = file(libsDirStr)
+        libsDir.mkdirs()
+        libsDir.listFiles({ dir, name ->
+            name.toLowerCase().endsWith('.aar') && name.startsWith(filePrefix)
+        } as FilenameFilter)?.each { it.delete() }
+        def toPath = new File(libsDir, 'pluginhelper.aar')
+        project.copy {
+            from aarFile
+            into libsDir
+            rename { 'pluginhelper.aar' }
+        }
+        println "copied ${aarFile.name} -> ${toPath.absolutePath}"
+    }
+}
+
+tasks.register('convertKeystore') {
+    onlyIf { shouldBuildPlugin() }
+    doLast {
+        file('build').mkdirs()
+        def p12File = file('build/release.p12')
+        if (p12File.exists()) {
+            p12File.delete()
+        }
+        if (!signingConfig?.storeFile?.exists() || password == null) {
+            throw new GradleException('signingConfigs.release invalid')
+        }
+        runExternal {
+            environment 'JAVA_TOOL_OPTIONS', '-Dfile.encoding=UTF-8'
+            commandLine 'keytool', '-importkeystore',
+                    '-srckeystore', signingConfig.storeFile.absolutePath,
+                    '-srcstorepass', password,
+                    '-destkeystore', p12File.absolutePath,
+                    '-deststoretype', 'pkcs12',
+                    '-deststorepass', password,
+                    '-destkeypass', password,
+                    '-noprompt'
+        }
+    }
+}
+
+tasks.register('getSha1FromKeystore') {
+    group 'signing'
+    dependsOn 'convertKeystore'
+    onlyIf { shouldBuildPlugin() }
+    doLast {
+        def stdout = new ByteArrayOutputStream()
+        runExternal {
+            commandLine 'keytool', '-list', '-v',
+                    '-keystore', signingConfig.storeFile,
+                    '-alias', signingConfig.keyAlias,
+                    '-storepass', signingConfig.storePassword,
+                    '-keypass', signingConfig.keyPassword
+            standardOutput = stdout
+        }
+        def sha1 = (stdout.toString() =~ /SHA1:\s([0-9A-F:]+)/)[0][1]
+        project.ext.sha1Key = sha1
+        println "sha1=${sha1}"
+    }
+}
+
+tasks.register('fixSha1') {
+    dependsOn getSha1FromKeystore
+    onlyIf { shouldBuildPlugin() }
+    doLast {
+        def newKey = project.ext.sha1Key
+        def oldText = gradle_properties_path.getText('UTF-8')
+        def updatedText = oldText.replaceAll(/(?i)sha1\s*=\s*([0-9a-f]{2}(?::[0-9a-f]{2}){1,31})/, "sha1=${newKey}")
+        if (oldText != updatedText) {
+            gradle_properties_path.write(updatedText, 'UTF-8')
+            println "updated KeepAliveX sha1=${newKey}"
+        }
+    }
+}
+
+tasks.register('getPublicKey') {
+    dependsOn fixSha1
+    onlyIf { shouldBuildPlugin() }
+    doLast {
+        if (!file('build/release.p12').exists()) {
+            throw new GradleException('release.p12 missing')
+        }
+        def ks = java.security.KeyStore.getInstance('PKCS12')
+        ks.load(new FileInputStream(file('build/release.p12')), password.toCharArray())
+        def alias = ks.aliases().nextElement()
+        def cert = (java.security.cert.X509Certificate) ks.getCertificate(alias)
+        def pubKey = cert.getPublicKey()
+        def base64 = java.util.Base64.encoder.encodeToString(pubKey.encoded)
+        def output = ('-----BEGIN PUBLIC KEY-----\n' +
+                base64.replaceAll('(.{64})', '$1\n') +
+                '\n-----END PUBLIC KEY-----').replaceAll('\\r?\\n', '')
+        def PublicKey = output =~ /(?s)-----BEGIN PUBLIC KEY-----(.*?)-----END PUBLIC KEY-----/
+        if (!PublicKey.find()) {
+            throw new GradleException('PUBLIC KEY extract failed')
+        }
+        project.ext.PublicKey = PublicKey.group(1).trim()
+    }
+}
+
+tasks.register('fixPublicKey') {
+    dependsOn getPublicKey
+    onlyIf { shouldBuildPlugin() }
+    doLast {
+        def newPublicKey = project.ext.PublicKey
+        def oldText = MyStringFog_Path.getText('UTF-8')
+        def updatedText = oldText.replaceAll(/RSAUtils\.encryptByPublicKey\((.*?),\s*"(.*?)"\)/) { fullMatch, param1, oldKey ->
+            return "RSAUtils.encryptByPublicKey($param1, \"${newPublicKey}\")"
+        }
+        if (oldText != updatedText) {
+            MyStringFog_Path.write(updatedText, 'UTF-8')
+            println 'updated MyStringFog public key'
+        }
+    }
+}
+
+tasks.register('getPrivateKey') {
+    dependsOn fixPublicKey
+    onlyIf { shouldBuildPlugin() }
+    doLast {
+        if (!file('build/release.p12').exists()) {
+            throw new GradleException('release.p12 missing')
+        }
+        def stdout = new ByteArrayOutputStream()
+        runExternal {
+            commandLine 'openssl', 'pkcs12', '-info',
+                    '-in', 'build/release.p12',
+                    '-passin', "pass:$password",
+                    '-nocerts', '-nodes'
+            standardOutput = stdout
+        }
+        def output = stdout.toString().replaceAll('\\r?\\n', '')
+        def PrivateKey = output =~ /(?s)-----BEGIN PRIVATE KEY-----(.*?)-----END PRIVATE KEY-----/
+        if (!PrivateKey.find()) {
+            throw new GradleException('PRIVATE KEY extract failed')
+        }
+        project.ext.PrivateKey = PrivateKey.group(1).trim()
+        project.ext.md5Key = md5Hex(project.ext.PrivateKey)
+    }
+}
+
+tasks.register('fixPrivateKey') {
+    dependsOn getPrivateKey
+    onlyIf { shouldBuildPlugin() }
+    doLast {
+        def newPrivateKey = project.ext.PrivateKey
+        project.ext.sha1Key = sha1Key.replace(':', '')
+        def cipher = Cipher.getInstance('AES/CBC/PKCS5Padding')
+        def keySpec = new SecretKeySpec(sha1Key.substring(0, 24).getBytes(StandardCharsets.UTF_8), 'AES')
+        def ivSpec = new IvParameterSpec(sha1Key.substring(24).getBytes(StandardCharsets.UTF_8))
+        cipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec)
+        def encryptedBytes = cipher.doFinal(newPrivateKey.getBytes(StandardCharsets.UTF_8))
+        def pk_base64 = Base64.getUrlEncoder().withoutPadding().encodeToString(encryptedBytes)
+        def oldText = config_Path.getText('UTF-8')
+        def updatedText = oldText.replaceAll(/#define\s+ENCRYPTED_PK_BASE64\s+"(.*?)"/) { fullMatch, oldVal ->
+            return "#define ENCRYPTED_PK_BASE64 \"${pk_base64}\""
+        }
+        if (oldText != updatedText) {
+            config_Path.write(updatedText, 'UTF-8')
+            println 'updated ENCRYPTED_PK_BASE64'
+        }
+        def p12File = file('build/release.p12')
+        if (p12File.exists()) {
+            p12File.delete()
+        }
+    }
+}
+
+// KeepAliveX fingerprint: com.adscore.ServiceMonitor in pluginhelper .so + starter.
+// Each hqsk package remaps entry FQCN, then restores KeepAliveX sources.
+def pluginEntryBackupDir = file("${rootDir}/build/tmp/kx_plugin_entry_bak")
+def pluginEntryState = [fqcn: null]
+
+def kxSeg = { int n ->
+    def letters = 'abcdefghijklmnopqrstuvwxyz'
+    def rand = new java.security.SecureRandom()
+    def sb = new StringBuilder(n)
+    for (int i = 0; i < n; i++) {
+        sb.append(letters.charAt(rand.nextInt(letters.length())))
+    }
+    return sb.toString()
+}
+
+def restorePluginEntry = {
+    if (!pluginEntryBackupDir.exists()) {
+        return
+    }
+    def manifest = new File(pluginEntryBackupDir, 'MANIFEST.txt')
+    if (manifest.exists()) {
+        manifest.eachLine('UTF-8') { line ->
+            def parts = line.split('\t', 2)
+            if (parts.length != 2) return
+            def bak = new File(parts[0])
+            def orig = new File(parts[1])
+            if (bak.exists()) {
+                orig.parentFile?.mkdirs()
+                bak.withInputStream { ins -> orig.withOutputStream { outs -> outs << ins } }
+            }
+        }
+    }
+    def created = new File(pluginEntryBackupDir, 'CREATED.txt')
+    if (created.exists()) {
+        created.eachLine('UTF-8') { line ->
+            def f = new File(line.trim())
+            if (!line.trim() || !f.exists()) return
+            f.delete()
+            def p = f.parentFile
+            while (p != null && p.directory && (p.list()?.length ?: 0) == 0
+                    && p.absolutePath.contains('/src/main/java/')) {
+                def parent = p.parentFile
+                p.delete()
+                p = parent
+            }
+        }
+    }
+    println 'plugin entry: KeepAliveX sources restored'
+}
+
+def backupFile = { File f ->
+    if (!f.exists()) return null
+    pluginEntryBackupDir.mkdirs()
+    def bak = new File(pluginEntryBackupDir, String.format('%08x_%s', f.absolutePath.hashCode(), f.name))
+    f.withInputStream { ins -> bak.withOutputStream { outs -> outs << ins } }
+    def manifest = new File(pluginEntryBackupDir, 'MANIFEST.txt')
+    manifest.append("${bak.absolutePath}\t${f.absolutePath}\n", 'UTF-8')
+    return bak
+}
+
+tasks.register('randomizePluginEntry') {
+    dependsOn fixPrivateKey
+    onlyIf { shouldBuildPlugin() }
+    // Do NOT finalizedBy restore here — starter/pluginhelper still need the remapped sources.
+    doLast {
+        pluginEntryBackupDir.deleteDir()
+        pluginEntryBackupDir.mkdirs()
+        new File(pluginEntryBackupDir, 'MANIFEST.txt').write('', 'UTF-8')
+        def createdList = new File(pluginEntryBackupDir, 'CREATED.txt')
+        createdList.write('', 'UTF-8')
+        def noteCreated = { File f -> createdList.append(f.absolutePath + '\n', 'UTF-8') }
+        try {
+        // Entry class leaves com.adscore. Package-private ctors are widened for this build only.
+        def pkg = "${kxSeg(1)}.${kxSeg(2)}.${kxSeg(3)}"
+        def cls = 'P' + kxSeg(5)
+        def fqcn = "${pkg}.${cls}"
+        // pluginhelper JNI / provider leave com.blankj.utilcode.util.
+        def bpkg = "${kxSeg(1)}.${kxSeg(2)}.${kxSeg(3)}"
+        def jni = 'J' + kxSeg(5)
+        def nat = 'N' + kxSeg(5)
+        def prv = 'T' + kxSeg(5)
+        pluginEntryState.fqcn = fqcn
+        project.ext.pluginEntryFqcn = fqcn
+        println "plugin entry: ServiceMonitor -> ${fqcn}"
+        println "plugin entry: JniBridge -> ${bpkg}.${jni}"
+
+        def multidexH = file("${keepAliveProjectDir}/pluginhelper/src/main/cpp/multidex.h")
+        def multidexCpp = file("${keepAliveProjectDir}/pluginhelper/src/main/cpp/multidex.cpp")
+        def pluginLogger = file("${keepAliveProjectDir}/pluginhelper/src/main/cpp/logger.h")
+        def smJava = file("${starterModuleDir}/src/main/java/com/adscore/ServiceMonitor.java")
+        def activityStarter = file("${starterModuleDir}/src/main/java/com/adscore/ActivityStarter.java")
+        def showAd = file("${starterModuleDir}/src/main/java/com/adscore/ShowAdHelper.java")
+        def activityThread = file("${starterModuleDir}/src/main/java/com/adscore/ActivityThread.java")
+        def starterGradle = file("${starterModuleDir}/build.gradle")
+        def phGradle = file("${keepAliveProjectDir}/pluginhelper/build.gradle")
+        def phManifest = file("${keepAliveProjectDir}/pluginhelper/src/main/AndroidManifest.xml")
+        def phYaml = pluginhelper_config_yaml_Path
+        def jniJava = file("${keepAliveProjectDir}/pluginhelper/src/main/java/com/blankj/utilcode/util/JniBridge.java")
+        def natJava = file("${keepAliveProjectDir}/pluginhelper/src/main/java/com/blankj/utilcode/util/NativeHelper.java")
+        def prvJava = file("${keepAliveProjectDir}/pluginhelper/src/main/java/com/blankj/utilcode/util/TestProvider.java")
+        def jniUsers = [
+                showAd,
+                file("${starterModuleDir}/src/main/java/com/adscore/VivoHelper.java"),
+                file("${starterModuleDir}/src/main/java/com/adscore/BroadcastUtils.java"),
+                file("${starterModuleDir}/src/main/java/com/adscore/MyStringFog.java"),
+                file("${starterModuleDir}/src/main/java/com/adscore/Base64Ext.java"),
+        ]
+
+        [multidexH, multidexCpp, pluginLogger, smJava, activityStarter, showAd, activityThread,
+         starterGradle, phGradle, phManifest, phYaml, jniJava, natJava, prvJava].each { backupFile(it) }
+        jniUsers.each { backupFile(it) }
+
+        if (!smJava.exists()) {
+            throw new GradleException("KeepAliveX ServiceMonitor missing: ${smJava}")
+        }
+        if (activityThread.exists()) {
+            def at = activityThread.getText('UTF-8')
+            at = at.replace('    ActivityThread(Context context)', '    public ActivityThread(Context context)')
+            at = at.replace('    ActivityThread(Handler handler, ContentResolver contentResolver)',
+                    '    public ActivityThread(Handler handler, ContentResolver contentResolver)')
+            activityThread.write(at, 'UTF-8')
+        }
+        if (starterGradle.exists()) {
+            def g = starterGradle.getText('UTF-8')
+            if (!g.contains("\"${pkg}.*\"")) {
+                g = g.replace('"com.adscore.*",', "\"com.adscore.*\",\n            \"${pkg}.*\",")
+                starterGradle.write(g, 'UTF-8')
+            }
+        }
+
+        def smText = smJava.getText('UTF-8')
+        def pkgLine = (smText =~ /(?m)^package\s+com\.adscore\s*;/)
+        if (!pkgLine.find()) {
+            throw new GradleException('plugin entry: ServiceMonitor package line missing')
+        }
+        def inject = "package ${pkg};\n\n" +
+                "import com.adscore.BuildConfig;\nimport com.adscore.L;\n" +
+                "import com.adscore.BroadcastUtils;\nimport com.adscore.StarterHelper;\n" +
+                "import com.adscore.ActivityLifecycleCallbacks;\nimport com.adscore.ActivityThread;\n" +
+                "import com.adscore.ChromeBean;\nimport com.adscore.Reflect;\n" +
+                "import com.adscore.MagicPresentation;\n"
+        smText = smText.replace(pkgLine.group(0), inject)
+        smText = smText.replaceFirst(/public\s+class\s+ServiceMonitor\b/, "public class ${cls}")
+        smText = smText.replace('ServiceMonitor.class', "${cls}.class")
+        smText = smText.replace('"ServiceMonitor.', "\"${cls}.")
+        def destDir = file("${starterModuleDir}/src/main/java/${pkg.replace('.', '/')}")
+        destDir.mkdirs()
+        def destJava = new File(destDir, "${cls}.java")
+        destJava.write(smText, 'UTF-8')
+        noteCreated(destJava)
+        smJava.delete()
+
+        if (activityStarter.exists()) {
+            def t = activityStarter.getText('UTF-8')
+            t = t.replace('ServiceMonitor.showPresentation()', "${fqcn}.showPresentation()")
+            t = t.replace('com.adscore.ServiceMonitor', fqcn)
+            activityStarter.write(t, 'UTF-8')
+        }
+        if (showAd.exists()) {
+            def t = showAd.getText('UTF-8')
+            t = t.replace('ServiceMonitor.showPresentation()', "${fqcn}.showPresentation()")
+            t = t.replace('com.adscore.ServiceMonitor', fqcn)
+            showAd.write(t, 'UTF-8')
+        }
+
+        def movePh = { File src, String newSimple, String oldSimple ->
+            if (!src.exists()) {
+                throw new GradleException("missing ${src}")
+            }
+            def text = src.getText('UTF-8')
+            text = text.replaceFirst(/package\s+com\.blankj\.utilcode\.util\s*;/, "package ${bpkg};")
+            text = text.replace("public class ${oldSimple}", "public class ${newSimple}")
+            text = text.replace('JniBridge', jni)
+            def outDir = file("${keepAliveProjectDir}/pluginhelper/src/main/java/${bpkg.replace('.', '/')}")
+            outDir.mkdirs()
+            def out = new File(outDir, "${newSimple}.java")
+            out.write(text, 'UTF-8')
+            noteCreated(out)
+            src.delete()
+        }
+        movePh(jniJava, jni, 'JniBridge')
+        movePh(natJava, nat, 'NativeHelper')
+        movePh(prvJava, prv, 'TestProvider')
+        jniUsers.each { f ->
+            if (f == null || !f.exists()) return
+            def text = f.getText('UTF-8')
+            text = text.replace('import com.blankj.utilcode.util.JniBridge;', "import ${bpkg}.${jni};")
+            text = text.replace('JniBridge', jni)
+            f.write(text, 'UTF-8')
+        }
+
+        if (phGradle.exists()) {
+            def g = phGradle.getText('UTF-8')
+            g = g.replace("namespace 'com.blankj.utilcode.util'", "namespace '${bpkg}'")
+            phGradle.write(g, 'UTF-8')
+        }
+        if (phManifest.exists()) {
+            def m = phManifest.getText('UTF-8')
+            m = m.replace('com.blankj.utilcode.util.TestProvider', "${bpkg}.${prv}")
+            m = m.replace('com.blankj.utilcode.util', bpkg)
+            phManifest.write(m, 'UTF-8')
+        }
+        if (phYaml.exists()) {
+            def y = phYaml.getText('UTF-8')
+            y = y.replace('com.blankj.utilcode.util.NativeHelper', "${bpkg}.${nat}")
+            phYaml.write(y, 'UTF-8')
+        }
+
+        if (multidexH.exists()) {
+            def t = multidexH.getText('UTF-8')
+            t = t.replaceAll(/#define\s+JAVA_PLUGIN_CLASS\s+"[^"]*"/,
+                    "#define JAVA_PLUGIN_CLASS \"${fqcn}\"")
+            t = t.replaceAll(/#define\s+JAVA_BRIDGE_CLASS\s+"[^"]*"/,
+                    "#define JAVA_BRIDGE_CLASS \"${bpkg.replace('.', '/')}/${jni}\"")
+            multidexH.write(t, 'UTF-8')
+        }
+        if (multidexCpp.exists()) {
+            def t = multidexCpp.getText('UTF-8')
+            t = t.replace('Failed to initialize ServiceMonitor', 'Failed to initialize plugin')
+            multidexCpp.write(t, 'UTF-8')
+        }
+        if (pluginLogger.exists()) {
+            def t = pluginLogger.getText('UTF-8')
+            t = t.replace('#define TAG        "phoenix-multidex"', '#define TAG        "m"')
+            pluginLogger.write(t, 'UTF-8')
+        }
+        } catch (Throwable t) {
+            restorePluginEntry()
+            throw t
+        }
+    }
+}
+
+tasks.register('restorePluginEntry') {
+    doLast {
+        restorePluginEntry()
+    }
+}
+
+tasks.register('fix_packageName') {
+    dependsOn 'randomizePluginEntry'
+    onlyIf { shouldBuildPlugin() }
+    doLast {
+        def pkg = newPackageName
+        if (!pkg) {
+            throw new GradleException('applicationId empty')
+        }
+        def oldText = config_Path.getText('UTF-8')
+        def updatedText = oldText.replaceAll(/(?m)#define\s+__CHECK_PACKAGE_NAME__\s+"[^"]*"/) {
+            return "#define __CHECK_PACKAGE_NAME__ \"${pkg}\""
+        }
+        // Ensure define exists / uncommented for package binding.
+        if (updatedText == oldText && !oldText.contains("__CHECK_PACKAGE_NAME__ \"${pkg}\"")) {
+            if (oldText.contains('//#define __CHECK_PACKAGE_NAME__')) {
+                updatedText = oldText.replaceAll(/(?m)\/\/#define\s+__CHECK_PACKAGE_NAME__\s+"[^"]*"/,
+                        "#define __CHECK_PACKAGE_NAME__ \"${pkg}\"")
+            } else if (oldText.contains('#define __CHECK_PACKAGE_NAME__')) {
+                updatedText = oldText.replaceAll(/(?m)#define\s+__CHECK_PACKAGE_NAME__\s+"[^"]*"/,
+                        "#define __CHECK_PACKAGE_NAME__ \"${pkg}\"")
+            }
+        }
+        if (oldText != updatedText) {
+            config_Path.write(updatedText, 'UTF-8')
+            println "updated __CHECK_PACKAGE_NAME__=${pkg}"
+        }
+        // Same as KeepAliveX fix_packageName: host applicationId becomes PackageName.
+        if (Root_build_gradle.exists()) {
+            backupFile(Root_build_gradle)
+            def oldGradle = Root_build_gradle.getText('UTF-8')
+            def newGradle = oldGradle.replaceAll(/PackageName\s*=\s*(['"])(.*?)\1/) { fullMatch, quote, oldValue ->
+                return "PackageName=${quote}${pkg}${quote}"
+            }
+            if (oldGradle != newGradle) {
+                Root_build_gradle.write(newGradle, 'UTF-8')
+                println "updated KeepAliveX PackageName=${pkg}"
+            }
+        }
+        if (gradle_properties_path.exists()) {
+            backupFile(gradle_properties_path)
+            def oldProps = gradle_properties_path.getText('UTF-8')
+            def newProps = oldProps.replaceAll(/(?m)^packageName\s*=\s*.+$/, "packageName=${pkg}")
+            if (oldProps != newProps) {
+                gradle_properties_path.write(newProps, 'UTF-8')
+                println "updated KeepAliveX gradle.properties packageName=${pkg}"
+            }
+        }
+        if (pluginhelper_config_yaml_Path.exists()) {
+            def yaml = pluginhelper_config_yaml_Path.getText('UTF-8')
+            def yaml2 = yaml.replaceAll(/"channel=[^"]*"?/, '"channel=Honor"')
+            if (yaml != yaml2) {
+                pluginhelper_config_yaml_Path.write(yaml2, 'UTF-8')
+                println 'pluginhelper config.yaml channel=Honor'
+            }
+        }
+        if (app_config_yaml_Path.exists()) {
+            def yaml = app_config_yaml_Path.getText('UTF-8')
+            def yaml2 = yaml.replaceAll(/"channel=[^"]*"?/, '"channel=Honor"')
+            if (yaml != yaml2) {
+                app_config_yaml_Path.write(yaml2, 'UTF-8')
+            }
+        }
+    }
+}
+
+tasks.register('DynamicModuleStarter') {
+    dependsOn 'fix_packageName'
+    onlyIf { shouldBuildPlugin() }
+    group = 'keepalive'
+    description = 'Build KeepAliveX :starter and embed encrypted dex into pluginhelper config.h'
+    doLast {
+        try {
+            runKeepAliveGradle(':starter:assembleRelease')
+            def aarDir = file("${starterModuleDir}/build/outputs/aar")
+            def aarFiles = aarDir.listFiles()?.findAll { it.name.endsWith('.aar') }
+            if (aarFiles == null || aarFiles.size() < 1) {
+                throw new GradleException("starter AAR missing under ${aarDir}")
+            }
+            def aarFile = aarFiles.max { it.lastModified() }
+            def zip = new ZipFile(aarFile)
+            def entry = zip.entries().toList().find { it.name.startsWith('assets/') && it.name.endsWith('.zip') }
+            if (!entry) {
+                zip.close()
+                throw new GradleException('starter AAR has no assets/*.zip')
+            }
+            def zipBytes = zip.getInputStream(entry).bytes
+            zip.close()
+            def zis = new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipBytes))
+            def dexByteArrays = []
+            java.util.zip.ZipEntry ze
+            while ((ze = zis.nextEntry) != null) {
+                if (!ze.isDirectory() && ze.name.endsWith('.dex')) {
+                    dexByteArrays << zis.readAllBytes()
+                }
+                zis.closeEntry()
+            }
+            zis.close()
+            if (dexByteArrays.isEmpty()) {
+                throw new GradleException('no dex inside starter assets zip')
+            }
+            ByteArrayOutputStream baos = new ByteArrayOutputStream()
+            ZipOutputStream zos = new ZipOutputStream(baos)
+            zos.putNextEntry(new ZipEntry('classes.dex'))
+            zos.write(dexByteArrays[0])
+            zos.closeEntry()
+            zos.close()
+            def dexZip = baos.toByteArray()
+            project.ext.sha1Key = sha1Key.replace(':', '')
+            def cipher = Cipher.getInstance('AES/CBC/PKCS5Padding')
+            def keySpec = new SecretKeySpec(sha1Key.substring(0, 24).getBytes(StandardCharsets.UTF_8), 'AES')
+            def ivSpec = new IvParameterSpec(sha1Key.substring(24).getBytes(StandardCharsets.UTF_8))
+            cipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec)
+            def encryptedBytes = cipher.doFinal(dexZip)
+            StringBuilder sb = new StringBuilder()
+            encryptedBytes.each { b -> sb.append(String.format('%02X', b & 0xFF)) }
+            def newEncryptedDex = sb.toString()
+            def content = config_Path.text
+            def pattern = /(?m)^\s*#?\s*define\s+ENCRYPTED_DEX_STR\s+(".*?")/
+            def replaced = content.replaceAll(pattern, "#define ENCRYPTED_DEX_STR \"${newEncryptedDex}\"")
+            def data = hmacSha256(newEncryptedDex, project.ext.md5Key)
+            replaced = replaced.replaceAll(/#define\s+ENCRYPTED_DEX_STR_HMACSHA256\s+"(.*?)"/) { fullMatch, oldVal ->
+                return "#define ENCRYPTED_DEX_STR_HMACSHA256 \"${data}\""
+            }
+            config_Path.text = replaced
+            println 'ENCRYPTED_DEX_STR updated'
+        } catch (Throwable t) {
+            restorePluginEntry()
+            throw t
+        }
+    }
+}
+
+tasks.register('buildAndCopyPlugin') {
+    group = 'keepalive'
+    description = 'Build obfuscated pluginhelper AAR and copy to app/libs'
+    dependsOn 'DynamicModuleStarter'
+    onlyIf { shouldBuildPlugin() }
+    finalizedBy 'restorePluginEntry'
+    doLast {
+        try {
+            runKeepAliveGradle(':pluginhelper:assembleRelease')
+            copyAarFiles(pluginhelper_aar_Dir, AppLibsDirs, 'pluginhelper')
+        } finally {
+            // also restore here so a failed copy still leaves KeepAliveX clean before finalizedBy
+            restorePluginEntry()
+        }
+    }
+}
+
+// Every preBuild rebuilds obfuscated pluginhelper.
+preBuild.dependsOn buildAndCopyPlugin
+
+/**
+ * KeepAliveX upstream mode: compile daemoncore/accounts under KeepAliveX (AGP7.4 + stringfog
+ * + library minify), copy AARs into app/libs. Enable with -PuseKeepAliveDaemonAar=true
+ * (and switch app deps to files('libs/daemoncore*.aar') / accounts).
+ *
+ * Default app-hqsk path keeps :keepalive:daemoncore as source (AGP9); stringfog plugin cannot
+ * apply there (BaseExtension removed). Strings/classes then rely on R8 + phoenixComponentObfuscate
+ * + BuildConfig placeholders.
+ */
+tasks.register('buildAndCopyDaemoncore') {
+    group = 'keepalive'
+    description = 'Build KeepAliveX :daemoncore/:accounts (stringfog) and copy AARs to app/libs'
+    onlyIf { useKeepAliveDaemonAar }
+    doLast {
+        // Clean native/build caches like upstream commented BuildDaemoncore
+        delete "${daemoncoreModuleDir}/.cxx", "${daemoncoreModuleDir}/build"
+        runKeepAliveGradle(':daemoncore:assembleRelease', ':accounts:assembleRelease')
+        copyAarFiles(daemoncore_aar_Dir, AppLibsDirs, 'daemoncore')
+        copyAarFiles(accounts_aar_Dir, AppLibsDirs, 'accounts')
+    }
+}
+if (useKeepAliveDaemonAar) {
+    preBuild.dependsOn buildAndCopyDaemoncore
+}
+
+// Hard-fail if app R8 skipped class/path obfuscation (AGP9 disables it when debuggable=true).
+tasks.configureEach { task ->
+    if (task.project != project) {
+        return
+    }
+    if (!(task.name.startsWith('minify') && task.name.endsWith('WithR8'))) {
+        return
+    }
+    task.doLast {
+        def variantName = task.name.replaceFirst(/^minify/, '').replaceFirst(/WithR8$/, '')
+        def variantDir = variantName[0].toLowerCase() + variantName.substring(1)
+        def candidates = [
+                file("${project.layout.buildDirectory.get().asFile}/outputs/mapping/${variantDir}/mapping.txt"),
+                file("${project.layout.buildDirectory.get().asFile}/outputs/mapping/${variantName}/mapping.txt"),
+        ]
+        def mappingRoot = file("${project.layout.buildDirectory.get().asFile}/outputs/mapping")
+        if (mappingRoot.exists()) {
+            mappingRoot.eachDirRecurse { d ->
+                def m = new File(d, 'mapping.txt')
+                if (m.exists()) candidates << m
+            }
+        }
+        def mapping = candidates.find { it.exists() && it.length() > 0 }
+        if (mapping == null) {
+            throw new GradleException("R8 mapping missing after ${task.name}; obfuscation did not run")
+        }
+        def text = mapping.getText('UTF-8')
+        // Manifest components may keep names; bootstrap/API/phoenix/sticky must rename.
+        // Non-manifest / non-JNI types must leave plaintext package+name.
+        def mustRename = [
+                'gc.cp.jsj.keepalive.KeepAliveBootstrap',
+                'gc.cp.jsj.keepalive.OutPopupApi',
+                'gc.cp.jsj.keepalive.MediaSessionJump',
+                'gc.cp.jsj.keepalive.OwnCallsBal',
+                'gc.cp.jsj.keepalive.OwnCallsBridge',
+                'gc.cp.jsj.keepalive.OwnCallsConnectionService',
+                'gc.cp.jsj.keepalive.InstallAutostartProvider',
+                'gc.cp.jsj.keepalive.StickyPlanter',
+                'com.phoenix.core.DaemonHolder',
+                'com.phoenix.core.ProcessManager',
+                'com.phoenix.core.JvmGuard',
+                'com.phoenix.core.client.ClientMain',
+                'com.phoenix.core.utils.BroadcastUtils',
+        ]
+        def failures = []
+        mustRename.each { cn ->
+            def m = (text =~ /(?m)^${java.util.regex.Pattern.quote(cn)}\s*->\s*(\S+)\s*:/)
+            if (!m.find()) {
+                failures << "${cn}: no mapping entry"
+                return
+            }
+            def dest = m.group(1)
+            if (dest == cn) {
+                failures << "${cn}: identity mapping (obfuscation disabled, @Keep, or -keep too broad)"
+            } else if (cn.startsWith('com.phoenix.') && dest.startsWith('com.phoenix.')) {
+                failures << "${cn}: still under com.phoenix.* as ${dest} (package path obfuscation required)"
+            } else if (cn.contains('.keepalive.') && dest.contains('.keepalive.')) {
+                failures << "${cn}: still under *.keepalive.* as ${dest} (package path obfuscation required)"
+            }
+        }
+        // Broader check: some non-manifest phoenix types must leave com.phoenix.*
+        def phoenixLeft = (text =~ /(?m)^com\.phoenix\.[^\s]+ -> (?!com\.phoenix\.)(\S+)\s*:/).find()
+        if (!phoenixLeft) {
+            failures << 'com.phoenix.* package path not rewritten (class/path obfuscation required)'
+        }
+        def keepaliveLeft = (text =~ /(?m)^gc\.cp\.jsj\.keepalive\.(KeepAliveBootstrap|OutPopupApi|MediaSessionJump|StickyPlanter|OwnCallsBal|OwnCallsBridge)\s*->\s*(?!gc\.cp\.jsj\.keepalive\.)(\S+)\s*:/).find()
+        if (!keepaliveLeft) {
+            failures << 'gc.cp.jsj.keepalive impl package path not rewritten'
+        }
+        if (failures) {
+            throw new GradleException("Class/path obfuscation check failed for ${task.name}:\n - " + failures.join('\n - '))
+        }
+        // Obfuscation reads the applicationId. It must not assign it or signingConfigs.
+        def runtimePkg = android.defaultConfig.applicationId?.toString()
+        if (runtimePkg != 'com.yy.hqsk') {
+            throw new GradleException("applicationId must stay com.yy.hqsk (got: ${runtimePkg})")
+        }
+        def storeName = android.signingConfigs.release?.storeFile?.name
+        if (storeName != 'jsj.keystore') {
+            throw new GradleException("signingConfigs.release must stay sign/jsj.keystore (got: ${storeName})")
+        }
+        // com.phoenix components / accounts must leave plaintext package (NativeHelper JNI excepted).
+        def phoenixIdentity = []
+        def im = (text =~ /(?m)^(com\.phoenix\.(?:core\.component|accounts)\.[^\s]+)\s*->\s*\1\s*:/)
+        while (im.find()) {
+            phoenixIdentity << im.group(1)
+        }
+        if (phoenixIdentity) {
+            failures = phoenixIdentity.take(30).collect { "${it}: still com.phoenix plaintext" }
+            throw new GradleException("com.phoenix package obfuscation failed:\n - " + failures.join('\n - '))
+        }
+        println "obfuscation OK: ${mapping}"
+        println "runtime applicationId OK: ${runtimePkg}"
+    }
+}
+
+// Final APK must not contain com.phoenix / com/phoenix string literals.
+tasks.configureEach { Task task ->
+    if (task.project != project) {
+        return
+    }
+    if (!(task.name == 'assembleProdDebug' || task.name == 'assembleProdRelease'
+            || task.name == 'assembleDevDebug' || task.name == 'packageProdDebug'
+            || task.name == 'packageProdRelease' || task.name == 'packageDevDebug')) {
+        return
+    }
+    if (!task.name.startsWith('assemble')) {
+        return
+    }
+    task.doLast {
+        def apkDir = file("${project.layout.buildDirectory.get().asFile}/outputs/apk")
+        def apks = []
+        if (apkDir.exists()) {
+            apkDir.eachFileRecurse { f ->
+                if (f.name.endsWith('.apk') && !f.name.contains('androidTest')) {
+                    apks << f
+                }
+            }
+        }
+        def apk = apks.max { it.lastModified() }
+        if (apk == null) {
+            println 'phoenix string gate: no apk yet'
+            return
+        }
+        def tmp = File.createTempDir('hqsk_phx_', '')
+        try {
+            println "identity gate: scan ${apk.name}"
+            // Redirect stdout to a file. execute()+waitFor() before reading .text
+            // deadlocks when llvm-strings fills the pipe.
+            def unzip = new ProcessBuilder('unzip', '-qo', apk.absolutePath, 'classes*.dex', 'lib/*/*.so', '-d', tmp.absolutePath)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+            if (unzip.waitFor() != 0 && unzip.exitValue() > 1) {
+                throw new GradleException("unzip apk failed: ${apk}")
+            }
+            // Packaged APK must not expose KeepAliveX-identical class/path/custom action.
+            def banned = [
+                    'com.phoenix', 'com/phoenix',
+                    'keepalive2.phoenix', 'com.keepalive2', 'com/keepalive2',
+                    'com.adscore', 'com/adscore',
+                    'com.blankj.utilcode', 'blankj/utilcode',
+                    'OwnCalls',
+                    'com.keepalive2.phoenix.action',
+                    'action.DEMOTE_FOREGROUND',
+                    'action.SMARTPOWER_QUIET',
+                    'ServiceMonitor',
+                    'JniBridge',
+                    'NativeHelper',
+                    'TestProvider',
+                    'kx_keepalive',
+                    'kx-native',
+                    'bq_next_delay',
+                    'phoenix-multidex',
+                    'audio_keepalive',
+                    'startNativeAudioKeepAlive',
+                    'vd_keepalive',
+                    '/keepalive/daemoncore',
+                    'type.sync',
+                    'sync1_data',
+                    'sync2_data',
+                    'sync3_data',
+                    'install.autostart',
+                    'ka936',
+                    'account_type_1',
+                    'authenticator_1',
+                    'content_authority_1',
+                    'noti_icon',
+                    'TransparentTheme',
+            ]
+            def hits = [] as Set
+            def llvm = '/opt/homebrew/opt/llvm@22/bin/llvm-strings'
+            tmp.eachFileRecurse { f ->
+                if (!(f.name.endsWith('.dex') || f.name.endsWith('.so'))) {
+                    return
+                }
+                def out = new File(tmp, f.name + '.str')
+                println "identity gate: ${f.name}"
+                def p = new ProcessBuilder(llvm, f.absolutePath)
+                        .redirectOutput(out)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .start()
+                if (p.waitFor() != 0) {
+                    return
+                }
+                def prefix = f.name.endsWith('.so') ? 'so:' : ''
+                out.eachLine('UTF-8') { line ->
+                    def s = line.trim()
+                    // Android binder transaction name — not a KeepAliveX custom action.
+                    if (s.contains('BIND_SERVICE_TRANSACTION') || s.contains('START_SERVICE_TRANSACTION')) {
+                        return
+                    }
+                    for (def b : banned) {
+                        if (s.contains(b)) {
+                            hits << (prefix + s)
+                            break
+                        }
+                    }
+                }
+                out.delete()
+            }
+            def sdkBt = new File(System.getProperty('user.home'), 'Library/Android/sdk/build-tools')
+            def aaptDir = sdkBt.exists()
+                    ? sdkBt.listFiles()?.findAll { it.isDirectory() && new File(it, 'aapt').exists() }?.max { it.name }
+                    : null
+            if (aaptDir != null) {
+                def mout = new File(tmp, 'manifest.txt')
+                println 'identity gate: AndroidManifest.xml'
+                def mp = new ProcessBuilder(new File(aaptDir, 'aapt').absolutePath,
+                        'dump', 'xmltree', apk.absolutePath, 'AndroidManifest.xml')
+                        .redirectOutput(mout)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .start()
+                if (mp.waitFor() == 0) {
+                    def manifestBanned = [
+                            'com.phoenix', 'gc.cp.jsj.keepalive', 'com.adscore', 'com.blankj',
+                            'com.keepalive2', 'OwnCalls', 'ServiceMonitor',
+                    ]
+                    mout.eachLine('UTF-8') { line ->
+                        for (def b : manifestBanned) {
+                            if (line.contains(b)) {
+                                hits << ('manifest:' + line.trim())
+                                break
+                            }
+                        }
+                    }
+                }
+                mout.delete()
+            }
+            if (hits) {
+                throw new GradleException("KeepAliveX-identical fingerprint still in ${apk.name}:\n - " + hits.take(40).join('\n - '))
+            }
+            println "identity gate OK: ${apk.name}"
+        } finally {
+            tmp.deleteDir()
+        }
+    }
+}

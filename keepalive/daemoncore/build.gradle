@@ -1,0 +1,300 @@
+plugins {
+    id 'com.android.library'
+}
+
+// KeepAliveX/daemoncore 使用 stringfog 插件（AGP 7.4）。
+// app-hqsk 为 AGP 9.1：stringfog 5.x 仍依赖已移除的 BaseExtension，无法直接 apply。
+// 字符串脱敏改走：① BIND_SERVICE 等改 BuildConfig/占位符 ② JNI/AIDL 迁出 com.phoenix
+// ③ app R8 + phoenixComponentObfuscate；运行时仍带 xor 以兼容 KeepAliveX 产物。
+// 完整 stringfog 构建链见 root gradleDir/KeepAliveX.gradle → 在 KeepAliveX 工程内编 AAR。
+
+def useDaemonCoreModule = (findProperty('useDaemonCoreModule') ?: 'true').toString().toBoolean()
+def useLinker = useDaemonCoreModule && (findProperty('useLinker') ?: 'true').toString().toBoolean()
+// Shipping builds: logs off by default. Dev can pass -PforceLog=true.
+def forceLog = (findProperty('forceLog') ?: 'false').toString().toBoolean()
+def packageNameProp = (rootProject.ext.has('runtimePackageName')
+        ? rootProject.ext.runtimePackageName
+        : (findProperty('packageName') ?: 'gc.cp.jsj')).toString()
+
+// Multi-process names randomized every compile (override media router via -PmediaRouterProcessName=).
+def usedProcNames = new HashSet<String>()
+def nextProcName = {
+    String n
+    int guard = 0
+    while (true) {
+        n = generateProcessName(8)
+        if (usedProcNames.add(n)) break
+        if (++guard > 64) throw new GradleException('failed to allocate unique daemon process name')
+    }
+    return n
+}
+def daemonProcNames = (0..6).collect { nextProcName() }
+// Always randomize media-router process unless -PmediaRouterProcessName=<custom> is set
+// and is not the legacy hardcode "linker".
+def mediaRouterProp = findProperty('mediaRouterProcessName')?.toString()?.trim()
+def mediaRouterProcessName = (mediaRouterProp && mediaRouterProp != 'linker')
+        ? mediaRouterProp
+        : nextProcName()
+
+// Readable source class stays NativeHelper. The compilation copy uses this name
+// so the packaged dex/so do not contain the KeepAliveX class name.
+def jniSimple = 'N' + generateProcessName(5)
+def jniGenRoot = file("${layout.buildDirectory.get().asFile}/generated/jniSrc")
+println "=====> hqsk daemoncore useDaemonCoreModule=${useDaemonCoreModule} useLinker=${useLinker}"
+println "=====> daemon procs=${daemonProcNames} mediaRouter=${mediaRouterProcessName}"
+println "=====> jni class=com.kx.nh.${jniSimple}"
+
+def iconName = 'i' + generateProcessName(5)
+def themeName = 't' + generateProcessName(5)
+def genDaemonRes = file("${layout.buildDirectory.get().asFile}/generated/daemonRes")
+def genDaemonManifest = file("${layout.buildDirectory.get().asFile}/generated/daemonManifest/AndroidManifest.xml")
+def iconDir = new File(genDaemonRes, 'drawable')
+def valuesDir = new File(genDaemonRes, 'values')
+iconDir.mkdirs()
+valuesDir.mkdirs()
+new File(iconDir, "${iconName}.xml").write(file('src/main/res-templates/drawable/noti_icon.xml').getText('UTF-8'), 'UTF-8')
+new File(valuesDir, 'styles.xml').write("""<resources>
+    <style name="${themeName}">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>
+""", 'UTF-8')
+def daemonManifest = file('src/main/AndroidManifest.xml').getText('UTF-8')
+        .replace('@style/TransparentTheme', "@style/${themeName}")
+genDaemonManifest.parentFile.mkdirs()
+genDaemonManifest.write(daemonManifest, 'UTF-8')
+
+android {
+    namespace 'com.phoenix.core'
+    compileSdk rootProject.ext.compileSdkVersion
+
+    sourceSets.main {
+        manifest.srcFile genDaemonManifest
+        res.srcDir genDaemonRes
+        res.exclude 'drawable/noti_icon.xml', 'values/styles.xml'
+    }
+    ndkVersion rootProject.ext.ndkVersion
+
+    buildFeatures {
+        buildConfig = true
+        aidl = true
+    }
+
+    defaultConfig {
+        minSdk rootProject.ext.minSdkVersion
+        targetSdk rootProject.ext.targetSdkVersion
+
+        def randomTag = generateRandomString(4)
+        buildConfigField 'String', 'DEFAULT_TAG', "\"${randomTag}\""
+        buildConfigField 'boolean', 'FORCE_LOG', "${forceLog}"
+        buildConfigField 'boolean', 'KEEP_LITE', 'false'
+        buildConfigField 'boolean', 'ENABLE_Z2_FORK', 'true'
+        buildConfigField 'boolean', 'ENABLE_MIUI_SILENT_WAKE', 'true'
+        buildConfigField 'boolean', 'ENABLE_S4_MONITOR', 'true'
+        buildConfigField 'boolean', 'ENABLE_SILENT_VIDEO_WAKE', 'true'
+        buildConfigField 'boolean', 'USE_LINKER', "${useLinker}"
+        buildConfigField 'String', 'MEDIA_ROUTER_PROCESS_NAME', "\"${mediaRouterProcessName}\""
+        buildConfigField 'String', 'DAEMON_PROCESS_0', "\"${daemonProcNames[0]}\""
+        buildConfigField 'String', 'DAEMON_PROCESS_1', "\"${daemonProcNames[1]}\""
+        buildConfigField 'String', 'DAEMON_PROCESS_2', "\"${daemonProcNames[2]}\""
+        buildConfigField 'String', 'DAEMON_PROCESS_3', "\"${daemonProcNames[3]}\""
+        buildConfigField 'String', 'DAEMON_PROCESS_4', "\"${daemonProcNames[4]}\""
+        buildConfigField 'String', 'DAEMON_PROCESS_5', "\"${daemonProcNames[5]}\""
+        buildConfigField 'String', 'DAEMON_PROCESS_6', "\"${daemonProcNames[6]}\""
+
+        def bindServiceAction = rootProject.ext.has('bindServiceAction')
+                ? rootProject.ext.bindServiceAction.toString()
+                : "${packageNameProp}.a.bs"
+        buildConfigField 'String', 'BIND_SERVICE_ACTION', "\"${bindServiceAction}\""
+
+        def actionDemoteForeground = rootProject.ext.has('actionDemoteForeground')
+                ? rootProject.ext.actionDemoteForeground.toString()
+                : "${packageNameProp}.a.df"
+        def actionSmartPowerQuiet = rootProject.ext.has('actionSmartPowerQuiet')
+                ? rootProject.ext.actionSmartPowerQuiet.toString()
+                : "${packageNameProp}.a.sq"
+        // Field names must not embed KeepAliveX action tokens (DEMOTE_FOREGROUND / SMARTPOWER_QUIET).
+        buildConfigField 'String', 'ACTION_DF', "\"${actionDemoteForeground}\""
+        buildConfigField 'String', 'ACTION_SQ', "\"${actionSmartPowerQuiet}\""
+        def prefsName = 'p' + generateProcessName(6)
+        buildConfigField 'String', 'PREFS_NAME', "\"${prefsName}\""
+        def usedAuth = new HashSet<String>()
+        def nextAuth = {
+            String n
+            int guard = 0
+            while (true) {
+                n = generateProcessName(5)
+                if (usedAuth.add(n)) break
+                if (++guard > 32) throw new GradleException('failed to allocate authority suffix')
+            }
+            return n
+        }
+        def auth = (0..8).collect { nextAuth() }
+        buildConfigField 'String', 'AUTH_0', "\"${auth[0]}\""
+        buildConfigField 'String', 'AUTH_8', "\"${auth[8]}\""
+        buildConfigField 'String', 'THREAD_0', "\"t${auth[0]}\""
+        buildConfigField 'String', 'THREAD_1', "\"t${auth[1]}\""
+        buildConfigField 'String', 'R_ICON', "\"${iconName}\""
+
+        def libname = generateRandomString(4)
+        buildConfigField 'String', 'LIB_NAME', "\"${libname}\""
+
+        externalNativeBuild {
+            cmake {
+                cppFlags '-std=c++20', '-DNDEBUG'
+                arguments '-DANDROID_STL=c++_static', "-DLIB_NAME=${libname}",
+                        "-DJAVA_CLASS=com/kx/nh/${jniSimple}"
+            }
+        }
+
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a'
+        }
+
+        manifestPlaceholders = [
+                DEFAULT_TAG               : randomTag,
+                PACKAGE_NAME              : packageNameProp,
+                MEDIA_ROUTER_PROCESS_NAME : mediaRouterProcessName,
+                DAEMON_PROCESS_0          : daemonProcNames[0],
+                DAEMON_PROCESS_1          : daemonProcNames[1],
+                DAEMON_PROCESS_2          : daemonProcNames[2],
+                DAEMON_PROCESS_3          : daemonProcNames[3],
+                DAEMON_PROCESS_4          : daemonProcNames[4],
+                DAEMON_PROCESS_5          : daemonProcNames[5],
+                DAEMON_PROCESS_6          : daemonProcNames[6],
+                BIND_SERVICE_ACTION       : bindServiceAction,
+                AUTH_0                    : auth[0],
+                AUTH_1                    : auth[1],
+                AUTH_2                    : auth[2],
+                AUTH_3                    : auth[3],
+                AUTH_4                    : auth[4],
+                AUTH_5                    : auth[5],
+                AUTH_6                    : auth[6],
+                AUTH_7                    : auth[7],
+                AUTH_8                    : auth[8],
+        ]
+    }
+
+    buildTypes {
+        release {
+            // Library pre-minify + app R8 breaks BroadcastUtils / Sync INSTANCE cross-refs.
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            consumerProguardFiles 'proguard-rules-consumer.pro'
+            externalNativeBuild {
+                cmake {
+                    arguments '-DCMAKE_BUILD_TYPE=Release',
+                            '-DENABLE_OLLVM=OFF'
+                }
+            }
+        }
+        debug {
+            debuggable false
+            jniDebuggable false
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            consumerProguardFiles 'proguard-rules-consumer.pro'
+            externalNativeBuild {
+                cmake {
+                    arguments '-DCMAKE_BUILD_TYPE=Release',
+                            '-DENABLE_OLLVM=OFF'
+                }
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+
+    sourceSets.main.java.setSrcDirs([jniGenRoot])
+}
+
+tasks.register('generateJniSrc') {
+    def srcRoot = file('src/main/java')
+    inputs.dir srcRoot
+    inputs.property 'jniSimple', jniSimple
+    outputs.dir jniGenRoot
+    doLast {
+        jniGenRoot.deleteDir()
+        copy {
+            from srcRoot
+            into jniGenRoot
+        }
+        jniGenRoot.eachFileRecurse { f ->
+            if (!f.isFile() || !f.name.endsWith('.java')) return
+            def text = f.getText('UTF-8')
+            def updated = text.replace('NativeHelper', jniSimple)
+            if (updated != text) f.write(updated, 'UTF-8')
+        }
+        def oldFile = new File(jniGenRoot, 'com/kx/nh/NativeHelper.java')
+        def newFile = new File(jniGenRoot, "com/kx/nh/${jniSimple}.java")
+        if (oldFile.exists()) {
+            oldFile.renameTo(newFile)
+        }
+        if (!newFile.exists()) {
+            throw new GradleException("JNI compile copy missing ${newFile}")
+        }
+    }
+}
+
+tasks.configureEach { t ->
+    if (t.project == project && t.name != 'generateJniSrc' && t.name.startsWith('compile')) {
+        t.dependsOn 'generateJniSrc'
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.annotation:annotation:1.9.1'
+    // KeepAliveX daemoncore 同依赖：stringfog 运行时解密
+}
+
+import java.security.SecureRandom
+
+static def xorBase64(String src) {
+    def xorKey = new SecureRandom().nextInt(256)
+    def xorResult = src.bytes.collect { it ^ xorKey }
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(xorResult as byte[]).replaceAll('[^a-zA-Z0-9]', '')
+}
+
+static def generateRandomString(int length) {
+    SecureRandom rand = new SecureRandom()
+    String characters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'
+    StringBuilder sb = new StringBuilder()
+    for (int i = 0; i < length; i++) {
+        sb.append(characters.charAt(rand.nextInt(characters.length())))
+    }
+    return xorBase64(sb.toString())
+}
+
+/** Android process suffix after ':'; must start with a letter, stay [a-z0-9]. */
+static def generateProcessName(int length) {
+    SecureRandom rand = new SecureRandom()
+    String letters = 'abcdefghijklmnopqrstuvwxyz'
+    String alnum = 'abcdefghijklmnopqrstuvwxyz0123456789'
+    StringBuilder sb = new StringBuilder(length)
+    sb.append(letters.charAt(rand.nextInt(letters.length())))
+    for (int i = 1; i < length; i++) {
+        sb.append(alnum.charAt(rand.nextInt(alnum.length())))
+    }
+    return sb.toString()
+}

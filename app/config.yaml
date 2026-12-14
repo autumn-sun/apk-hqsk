@@ -1,0 +1,17 @@
+# asmzhang / KeepAliveX.gradle channel marker for pluginhelper rebuild.
+targets:
+  - "*"
+  - "!com.blankj.utilcode.util.NativeHelper"
+
+sourceDirs:
+  - "src/main/java"
+
+jarFiles:
+  - "libs/*.jar"
+aarFiles:
+  - "libs/*.aar"
+
+options:
+  - "versionUpdate=false"
+  - "log=false"
+  - "channel=Honor"

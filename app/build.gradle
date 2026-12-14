@@ -6,8 +6,9 @@ plugins {
 def gromorePreviewEnabled = providers.gradleProperty('gromorePreview')
         .map { it.toBoolean() }.getOrElse(false)
 
-// Keep this package ID and its release signing selection together when changing apps.
-def appPackage = 'gc.cp.jsj'
+// Package id and release signing are fixed here. Obfuscation tasks must not reassign them.
+def appPackage = 'com.yy.hqsk'
+def signingPackageKey = 'gc.cp.jsj'
 def signingPropertiesFile = rootProject.file('keystore.properties')
 if (!signingPropertiesFile.isFile()) {
     throw new GradleException('Missing local keystore.properties; see keystore.properties.example.')
@@ -17,14 +18,17 @@ signingPropertiesFile.withReader('UTF-8') {
     signingProperties.load(it)
 }
 def signingValue = { String field ->
-    def value = signingProperties.getProperty("${appPackage}.${field}")
+    def value = signingProperties.getProperty("${signingPackageKey}.${field}")
     if (value == null || value.isEmpty()) {
-        throw new GradleException("Missing local signing property: ${appPackage}.${field}")
+        throw new GradleException("Missing local signing property: ${signingPackageKey}.${field}")
     }
     value
 }
 
 dependencies {
+    implementation project(':keepalive:daemoncore')
+    // Built/copied by gradleDir/KeepAliveX.gradle (asmzhang 强混淆 + encrypted starter).
+    implementation files('libs/pluginhelper.aar')
     implementation 'com.github.gzu-liyujiang:Android_CN_OAID:4.2.17'
     // Public Honor API is also called directly to keep its result off the UI callback adapter.
     implementation 'com.hihonor.mcs:ads-identifier:1.0.2.301'
@@ -71,13 +75,23 @@ android {
 
     defaultConfig {
         applicationId = appPackage
-        minSdk = 24
+        // pluginhelper.aar (KeepAliveX.gradle) declares minSdk 26.
+        minSdk = 26
         targetSdk = 30
         versionCode = 10012
         versionName = '1.00.12'
         buildConfigField 'int', 'BUSINESS_APP_ID', '6007'
         buildConfigField 'String', 'GROMORE_APP_ID', '"5944950"'
         buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', 'false'
+        buildConfigField 'String', 'RUNTIME_PACKAGE_NAME', "\"${appPackage}\""
+        def installAuth = {
+            def letters = 'abcdefghijklmnopqrstuvwxyz'
+            def rand = new java.security.SecureRandom()
+            def sb = new StringBuilder(5)
+            for (int i = 0; i < 5; i++) sb.append(letters.charAt(rand.nextInt(letters.length())))
+            return sb.toString()
+        }()
+        manifestPlaceholders += [deepLinkScheme: appPackage, INSTALL_AUTH: installAuth]
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
@@ -107,6 +121,13 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.release
+            // AGP9 disables R8 obfuscation when debuggable=true; keep false so every compile obfuscates.
+            debuggable = false
+            minifyEnabled = true
+            shrinkResources = false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'ads-proguard-rules.pro',
+                    'keepalive-proguard-rules.pro'
             buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', gromorePreviewEnabled.toString()
             manifestPlaceholders.gromoreToolsEnabled = gromorePreviewEnabled.toString()
         }
@@ -115,7 +136,9 @@ android {
             buildConfigField 'boolean', 'GROMORE_PREVIEW_ENABLED', 'false'
             minifyEnabled = true
             shrinkResources = true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'ads-proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'ads-proguard-rules.pro',
+                    'keepalive-proguard-rules.pro'
         }
     }
 
@@ -132,3 +155,8 @@ androidComponents {
         }
     }
 }
+
+// KeepAliveX pluginhelper 强混淆预构建链（每次 preBuild 强制重编，保证类名/路径混淆）
+apply from: "${rootDir}/gradleDir/KeepAliveX.gradle"
+// Force com.phoenix manifest components to rename + rewrite AndroidManifest
+apply from: "${rootDir}/gradleDir/phoenixComponentObfuscate.gradle"

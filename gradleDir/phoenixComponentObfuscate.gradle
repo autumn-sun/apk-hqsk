@@ -1,0 +1,198 @@
+/**
+ * AGP aapt_rules hard -keep → plaintext component FQCNs leak KeepAliveX-like paths.
+ * Rewrite to -keep,allowobfuscation before R8, then patch manifests from mapping.
+ * JNI RegisterNatives name is patched from the R8 mapping after minify.
+ * Source class stays com.kx.nh.NativeHelper.
+ */
+def patchAaptRulesAllowObfuscation = { File aaptRules ->
+    if (aaptRules == null || !aaptRules.exists()) {
+        return false
+    }
+    def text = aaptRules.getText('UTF-8')
+    def updated = text.replaceAll(
+            /(?m)^-keep class (com\.phoenix\.[^\s{]+) \{/,
+            '-keep,allowobfuscation class $1 {'
+    )
+    // Host keepalive manifest components (CallConnectionService / InstallAutostartProvider)
+    updated = updated.replaceAll(
+            /(?m)^-keep class (gc\.cp\.jsj\.keepalive\.[^\s{]+) \{/,
+            '-keep,allowobfuscation class $1 {'
+    )
+    updated = updated.replaceAll(
+            /(?m)^-keep,allowobfuscation class com\.phoenix\.core\.NativeHelper \{/,
+            '-keep class com.phoenix.core.NativeHelper {'
+    )
+    if (updated != text) {
+        aaptRules.write(updated, 'UTF-8')
+        return true
+    }
+    return false
+}
+
+def findAaptRules = { Project proj, String variantDir ->
+    def exact = file("${proj.layout.buildDirectory.get().asFile}/intermediates/aapt_proguard_file/${variantDir}")
+    def hit = null
+    if (exact.exists()) {
+        exact.eachFileRecurse { f ->
+            if (hit == null && f.name == 'aapt_rules.txt') hit = f
+        }
+    }
+    if (hit != null) return hit
+    def base = file("${proj.layout.buildDirectory.get().asFile}/intermediates/aapt_proguard_file")
+    if (base.exists()) {
+        base.eachFileRecurse { f ->
+            if (hit == null && f.name == 'aapt_rules.txt' && f.path.contains(variantDir)) hit = f
+        }
+    }
+    return hit
+}
+
+def findMapping = { Project proj, String variantDir ->
+    def candidates = [
+            file("${proj.layout.buildDirectory.get().asFile}/outputs/mapping/${variantDir}/mapping.txt"),
+    ]
+    def mappingRoot = file("${proj.layout.buildDirectory.get().asFile}/outputs/mapping")
+    if (mappingRoot.exists()) {
+        mappingRoot.eachDirRecurse { d ->
+            def m = new File(d, 'mapping.txt')
+            if (m.exists()) candidates << m
+        }
+    }
+    return candidates.find { it.exists() && it.length() > 0 }
+}
+
+def loadClassMapping = { File mapping ->
+    def map = [:]
+    mapping.eachLine('UTF-8') { line ->
+        def m = (line =~ /^([^\s#]+)\s*->\s*([^\s:]+)\s*:/)
+        if (m.find()) {
+            def from = m.group(1)
+            def to = m.group(2)
+            if (from != to && (from.startsWith('com.phoenix.') || from.startsWith('gc.cp.jsj.keepalive.'))) {
+                map[from] = to
+            }
+        }
+    }
+    return map.sort { -it.key.length() }
+}
+
+def rewriteManifestFile = { File manifest, Map mapping ->
+    if (manifest == null || !manifest.exists() || mapping.isEmpty()) {
+        return 0
+    }
+    def xml = manifest.getText('UTF-8')
+    def original = xml
+    mapping.each { from, to ->
+        xml = xml.replace("android:name=\"${from}\"", "android:name=\"${to}\"")
+    }
+    if (xml != original) {
+        manifest.write(xml, 'UTF-8')
+        return 1
+    }
+    return 0
+}
+
+def rewriteVariantManifests = { Project proj, String variantDir, Map mapping ->
+    def roots = [
+            new File(proj.layout.buildDirectory.get().asFile, "intermediates/packaged_manifests/${variantDir}"),
+            new File(proj.layout.buildDirectory.get().asFile, "intermediates/merged_manifests/${variantDir}"),
+            new File(proj.layout.buildDirectory.get().asFile, "intermediates/merged_manifest/${variantDir}"),
+            new File(proj.layout.buildDirectory.get().asFile, "intermediates/bundle_manifest/${variantDir}"),
+    ]
+    int n = 0
+    roots.each { root ->
+        if (!root.exists()) return
+        root.eachFileRecurse { f ->
+            if (f.name == 'AndroidManifest.xml' && f.isFile()) {
+                n += rewriteManifestFile(f, mapping)
+            }
+        }
+    }
+    return n
+}
+
+def variantDirFromMinify = { String taskName ->
+    def v = taskName.replaceFirst(/^minify/, '').replaceFirst(/WithR8$/, '')
+    return v[0].toLowerCase() + v.substring(1)
+}
+
+tasks.configureEach { Task task ->
+    if (task.project != project) {
+        return
+    }
+    if (task.name.startsWith('minify') && task.name.endsWith('WithR8') && !task.name.contains('AndroidTest')) {
+        def variantDir = variantDirFromMinify(task.name)
+        task.doFirst {
+            def aapt = findAaptRules(project, variantDir)
+            if (aapt != null && patchAaptRulesAllowObfuscation(aapt)) {
+                println "component obfuscate: patched allowobfuscation in ${aapt}"
+            } else {
+                println "component obfuscate: aapt_rules patch skipped (${aapt})"
+            }
+        }
+        task.doLast {
+            def mappingFile = findMapping(project, variantDir)
+            if (mappingFile == null) {
+                throw new GradleException("component obfuscate: mapping missing after ${task.name}")
+            }
+            def map = loadClassMapping(mappingFile)
+            def rewritten = rewriteVariantManifests(project, variantDir, map)
+            println "component obfuscate: remapped ${map.size()} classes, patched ${rewritten} manifest file(s)"
+
+            def text = mappingFile.getText('UTF-8')
+            def bad = []
+            def identity = (text =~ /(?m)^(com\.phoenix\.(?:core\.component|accounts)\.[^\s]+)\s*->\s*\1\s*:/)
+            while (identity.find()) {
+                bad << identity.group(1)
+            }
+            def hostId = (text =~ /(?m)^(gc\.cp\.jsj\.keepalive\.(?:OwnCallsConnectionService|InstallAutostartProvider))\s*->\s*\1\s*:/)
+            while (hostId.find()) {
+                bad << hostId.group(1)
+            }
+            if (bad) {
+                throw new GradleException("components still identity after R8:\n - " + bad.take(20).join('\n - '))
+            }
+        }
+    }
+    if (task.name.startsWith('package') && !task.name.contains('AndroidTest')
+            && !task.name.contains('Resources') && !task.name.contains('Bundle')
+            && !task.name.contains('UnitTest') && !task.name.contains('UniversalApk')
+            && task.name.length() > 'package'.length()) {
+        def rest = task.name.substring('package'.length())
+        if (!(rest ==~ /^[A-Z].*/)) {
+            return
+        }
+        def variantDir = rest[0].toLowerCase() + rest.substring(1)
+        task.doFirst {
+            def mappingFile = findMapping(project, variantDir)
+            if (mappingFile != null) {
+                def map = loadClassMapping(mappingFile)
+                rewriteVariantManifests(project, variantDir, map)
+                // Text XML is not what gets packaged. The binary manifest inside the
+                // linked/optimized .ap_ was produced before R8. Rewrite that string pool.
+                def script = new File(project.rootDir, 'gradleDir/rewriteBinaryManifest.py')
+                def apks = []
+                [
+                        new File(project.layout.buildDirectory.get().asFile, "intermediates/optimized_processed_res/${variantDir}"),
+                        new File(project.layout.buildDirectory.get().asFile, "intermediates/linked_resources_binary_format/${variantDir}"),
+                ].each { root ->
+                    if (!root.exists()) return
+                    root.eachFileRecurse { f ->
+                        if (f.name.endsWith('.ap_')) apks << f
+                    }
+                }
+                apks.each { ap ->
+                    def log = new File(ap.parentFile, 'manifest-rewrite.log')
+                    def p = new ProcessBuilder('python3', script.absolutePath, mappingFile.absolutePath, ap.absolutePath)
+                            .redirectErrorStream(true)
+                            .redirectOutput(log)
+                            .start()
+                    if (p.waitFor() != 0) {
+                        throw new GradleException("binary manifest rewrite failed for ${ap}:\n" + log.getText('UTF-8'))
+                    }
+                    println "binary manifest: ${log.getText('UTF-8').trim()}"
+                }
+            }
+        }
+    }
+}

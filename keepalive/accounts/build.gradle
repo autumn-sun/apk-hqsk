@@ -1,0 +1,138 @@
+plugins {
+    id 'com.android.library'
+}
+
+// Shipping builds: logs off by default. Dev can pass -PforceLog=true.
+def forceLog = (findProperty('forceLog') ?: 'false').toString().toBoolean()
+def appName = (findProperty('appName') ?: 'GlobalRecipe').toString()
+def accountType = (rootProject.ext.has('runtimeAccountType')
+        ? rootProject.ext.runtimeAccountType
+        : (findProperty('accountType') ?: 'gc.cp.jsj')).toString()
+def contentAuthority = (rootProject.ext.has('runtimeContentAuthority')
+        ? rootProject.ext.runtimeContentAuthority
+        : (findProperty('contentAuthority') ?: 'gc.cp.jsj.provider')).toString()
+def packageNameProp = (rootProject.ext.has('runtimePackageName')
+        ? rootProject.ext.runtimePackageName
+        : (findProperty('packageName') ?: 'gc.cp.jsj')).toString()
+
+def seg = {
+    def letters = 'abcdefghijklmnopqrstuvwxyz'
+    def rand = new java.security.SecureRandom()
+    def n = 5 + rand.nextInt(3)
+    def sb = new StringBuilder(n)
+    for (int i = 0; i < n; i++) sb.append(letters.charAt(rand.nextInt(letters.length())))
+    return sb.toString()
+}
+// Resource entry names. New every compile so resources.arsc does not keep account_type_1 / authenticator_1.
+ext.rn = [
+        id1: seg(), name1: seg(), type1: seg(), auth1: seg(), xmlA1: seg(), xmlS1: seg(),
+]
+def genRes = file("${layout.buildDirectory.get().asFile}/generated/accountRes")
+def genManifest = file("${layout.buildDirectory.get().asFile}/generated/accountManifest/AndroidManifest.xml")
+def writeAccountRes = {
+    genRes.deleteDir()
+    def xmlDir = new File(genRes, 'xml')
+    xmlDir.mkdirs()
+    def authXml = { String typeName, String labelName ->
+        """<?xml version="1.0" encoding="utf-8"?>
+<account-authenticator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accountType="@string/${typeName}"
+    android:icon="@drawable/icon_launcher"
+    android:label="@string/${labelName}" />
+"""
+    }
+    def syncXml = { String typeName, String authName ->
+        """<?xml version="1.0" encoding="utf-8"?>
+<sync-adapter xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accountType="@string/${typeName}"
+    android:allowParallelSyncs="false"
+    android:contentAuthority="@string/${authName}"
+    android:isAlwaysSyncable="true"
+    android:supportsUploading="true"
+    android:userVisible="false" />
+"""
+    }
+    new File(xmlDir, "${rn.xmlA1}.xml").write(authXml(rn.type1, rn.id1), 'UTF-8')
+    new File(xmlDir, "${rn.xmlS1}.xml").write(syncXml(rn.type1, rn.auth1), 'UTF-8')
+    def manifest = file('src/main/AndroidManifest.xml').getText('UTF-8')
+    manifest = manifest
+            .replace('@string/authenticator_id_1', "@string/${rn.id1}")
+            .replace('@string/account_name_1', "@string/${rn.name1}")
+            .replace('@string/account_type_1', "@string/${rn.type1}")
+            .replace('@string/content_authority_1', "@string/${rn.auth1}")
+            .replace('@xml/authenticator_1', "@xml/${rn.xmlA1}")
+            .replace('@xml/sync_adapter_1', "@xml/${rn.xmlS1}")
+    genManifest.parentFile.mkdirs()
+    genManifest.write(manifest, 'UTF-8')
+}
+writeAccountRes()
+
+android {
+    namespace 'com.phoenix.accounts'
+    compileSdk rootProject.ext.compileSdkVersion
+
+    sourceSets.main {
+        manifest.srcFile genManifest
+        res.srcDir genRes
+        res.exclude 'xml/authenticator_1.xml', 'xml/sync_adapter_1.xml'
+    }
+
+    buildFeatures {
+        buildConfig = true
+        resValues = true
+        aidl = true
+    }
+
+    defaultConfig {
+        minSdk rootProject.ext.minSdkVersion
+        targetSdk rootProject.ext.targetSdkVersion
+
+        def randomTag = UUID.randomUUID().toString().replace('-', '').substring(0, 8)
+        buildConfigField 'String', 'DEFAULT_TAG', "\"${randomTag}\""
+        buildConfigField 'boolean', 'FORCE_LOG', "${forceLog}"
+
+        buildConfigField 'String', 'R_ID_1', "\"${rn.id1}\""
+        buildConfigField 'String', 'R_NAME_1', "\"${rn.name1}\""
+        buildConfigField 'String', 'R_TYPE_1', "\"${rn.type1}\""
+        buildConfigField 'String', 'R_AUTH_1', "\"${rn.auth1}\""
+
+        resValue 'string', rn.id1, "${appName}"
+        resValue 'string', rn.name1, "${appName}"
+        resValue 'string', rn.type1, "${accountType}.${seg()}"
+        resValue 'string', rn.auth1, "${contentAuthority}.${seg()}"
+
+        manifestPlaceholders = [
+                DEFAULT_TAG : randomTag,
+                PACKAGE_NAME: packageNameProp,
+        ]
+    }
+
+    buildTypes {
+        release {
+            // Library pre-minify + app R8 breaks Sync*.INSTANCE and sticky BroadcastUtils.
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            consumerProguardFiles 'proguard-rules-consumer.pro'
+        }
+        debug {
+            debuggable false
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            consumerProguardFiles 'proguard-rules-consumer.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.annotation:annotation:1.9.1'
+}

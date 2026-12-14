@@ -1,0 +1,330 @@
+# compiler: R8
+# compiler_version: 9.1.31
+# common_typos_disable
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+# pg_map_id: fcc7821e42a6f5d92767a4bc8580f680c2e683126920999817d0d1026bba6b60
+# pg_map_hash: SHA-256 fcc7821e42a6f5d92767a4bc8580f680c2e683126920999817d0d1026bba6b60
+android.accounts.IAccountManagerResponse -> android.accounts.IAccountManagerResponse:
+# {"id":"sourceFile","fileName":"IAccountManagerResponse.java"}
+android.accounts.IAccountManagerResponse$Default -> android.accounts.IAccountManagerResponse$ʻ:
+# {"id":"sourceFile","fileName":"IAccountManagerResponse.java"}
+    1:1:void <init>():13:13 -> <init>
+android.accounts.IAccountManagerResponse$Stub -> android.accounts.IAccountManagerResponse$ʼ:
+# {"id":"sourceFile","fileName":"IAccountManagerResponse.java"}
+    java.lang.String DESCRIPTOR -> ʻ
+    int TRANSACTION_onResult -> ʼ
+    int TRANSACTION_onError -> ʽ
+    1:2:void <init>():32:33 -> <init>
+    1:29:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):56:84 -> onTransact
+    30:33:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):76:79 -> onTransact
+    34:35:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):69:70 -> onTransact
+    1:5:android.accounts.IAccountManagerResponse asInterface(android.os.IBinder):44:48 -> ʻ
+android.accounts.IAccountManagerResponse$Stub$Proxy -> android.accounts.IAccountManagerResponse$ʼ$ʻ:
+# {"id":"sourceFile","fileName":"IAccountManagerResponse.java"}
+    android.os.IBinder mRemote -> ʻ
+    1:2:void <init>(android.os.IBinder):93:94 -> <init>
+    1:1:android.os.IBinder asBinder():98:98 -> asBinder
+    1:9:void onError(int,java.lang.String):118:126 -> onError
+    10:11:void onError(int,java.lang.String):126:127 -> onError
+    1:8:void onResult(android.os.Bundle):106:113 -> onResult
+    9:10:void onResult(android.os.Bundle):113:114 -> onResult
+    1:1:java.lang.String getInterfaceDescriptor():102:102 -> ʻ
+android.accounts.IAccountManagerResponse$_Parcel -> android.accounts.IAccountManagerResponse$ʽ:
+# {"id":"sourceFile","fileName":"IAccountManagerResponse.java"}
+    1:1:void <init>():138:138 -> <init>
+    1:2:java.lang.Object readTypedObject(android.os.Parcel,android.os.Parcelable$Creator):142:143 -> ʻ
+    3:6:void writeTypedObject(android.os.Parcel,android.os.Parcelable,int):151:154 -> ʻ
+android.content.ISyncAdapter -> android.content.ISyncAdapter:
+# {"id":"sourceFile","fileName":"ISyncAdapter.java"}
+android.content.ISyncAdapter$Default -> android.content.ISyncAdapter$ʻ:
+# {"id":"sourceFile","fileName":"ISyncAdapter.java"}
+    1:1:void <init>():13:13 -> <init>
+android.content.ISyncAdapter$Stub -> android.content.ISyncAdapter$ʼ:
+# {"id":"sourceFile","fileName":"ISyncAdapter.java"}
+    java.lang.String DESCRIPTOR -> ʻ
+    int TRANSACTION_onUnsyncableAccount -> ʼ
+    int TRANSACTION_startSync -> ʽ
+    int TRANSACTION_cancelSync -> ʾ
+    1:2:void <init>():56:57 -> <init>
+    1:40:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):80:119 -> onTransact
+    41:42:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):113:114 -> onTransact
+    43:47:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):100:104 -> onTransact
+    48:49:java.lang.Object android.content.ISyncAdapter$_Parcel.readTypedObject(android.os.Parcel,android.os.Parcelable$Creator):235:236 -> onTransact
+    48:49:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):104 -> onTransact
+    50:52:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):104:106 -> onTransact
+    53:54:java.lang.Object android.content.ISyncAdapter$_Parcel.readTypedObject(android.os.Parcel,android.os.Parcelable$Creator):235:236 -> onTransact
+    53:54:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):106 -> onTransact
+    55:56:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):106:107 -> onTransact
+    57:58:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):93:94 -> onTransact
+    1:5:android.content.ISyncAdapter asInterface(android.os.IBinder):68:72 -> ʻ
+android.content.ISyncAdapter$Stub$Proxy -> android.content.ISyncAdapter$ʼ$ʻ:
+# {"id":"sourceFile","fileName":"ISyncAdapter.java"}
+    android.os.IBinder mRemote -> ʻ
+    1:2:void <init>(android.os.IBinder):128:129 -> <init>
+    1:1:android.os.IBinder asBinder():133:133 -> asBinder
+    1:8:void cancelSync(android.content.ISyncContext):189:196 -> cancelSync
+    9:10:void cancelSync(android.content.ISyncContext):196:197 -> cancelSync
+    1:8:void onUnsyncableAccount(android.content.ISyncAdapterUnsyncableAccountCallback):147:154 -> onUnsyncableAccount
+    9:10:void onUnsyncableAccount(android.content.ISyncAdapterUnsyncableAccountCallback):154:155 -> onUnsyncableAccount
+    1:11:void startSync(android.content.ISyncContext,java.lang.String,android.accounts.Account,android.os.Bundle):169:179 -> startSync
+    12:13:void startSync(android.content.ISyncContext,java.lang.String,android.accounts.Account,android.os.Bundle):179:180 -> startSync
+    1:1:java.lang.String getInterfaceDescriptor():137:137 -> ʻ
+android.content.ISyncAdapter$_Parcel -> android.content.ISyncAdapter$ʽ:
+# {"id":"sourceFile","fileName":"ISyncAdapter.java"}
+    1:1:void <init>():231:231 -> <init>
+    1:2:java.lang.Object readTypedObject(android.os.Parcel,android.os.Parcelable$Creator):235:236 -> ʻ
+    3:6:void writeTypedObject(android.os.Parcel,android.os.Parcelable,int):244:247 -> ʻ
+android.content.ISyncAdapterUnsyncableAccountCallback -> android.content.ISyncAdapterUnsyncableAccountCallback:
+# {"id":"sourceFile","fileName":"ISyncAdapterUnsyncableAccountCallback.java"}
+android.content.ISyncAdapterUnsyncableAccountCallback$Default -> android.content.ISyncAdapterUnsyncableAccountCallback$ʻ:
+# {"id":"sourceFile","fileName":"ISyncAdapterUnsyncableAccountCallback.java"}
+    1:1:void <init>():13:13 -> <init>
+android.content.ISyncAdapterUnsyncableAccountCallback$Stub -> android.content.ISyncAdapterUnsyncableAccountCallback$ʼ:
+# {"id":"sourceFile","fileName":"ISyncAdapterUnsyncableAccountCallback.java"}
+    java.lang.String DESCRIPTOR -> ʻ
+    int TRANSACTION_onUnsyncableAccountDone -> ʼ
+    1:2:void <init>():34:35 -> <init>
+    1:20:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):58:77 -> onTransact
+    21:22:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):71:72 -> onTransact
+    1:5:android.content.ISyncAdapterUnsyncableAccountCallback asInterface(android.os.IBinder):46:50 -> ʻ
+android.content.ISyncAdapterUnsyncableAccountCallback$Stub$Proxy -> android.content.ISyncAdapterUnsyncableAccountCallback$ʼ$ʻ:
+# {"id":"sourceFile","fileName":"ISyncAdapterUnsyncableAccountCallback.java"}
+    android.os.IBinder mRemote -> ʻ
+    1:2:void <init>(android.os.IBinder):86:87 -> <init>
+    1:1:android.os.IBinder asBinder():91:91 -> asBinder
+    1:8:void onUnsyncableAccountDone(boolean):104:111 -> onUnsyncableAccountDone
+    9:10:void onUnsyncableAccountDone(boolean):111:112 -> onUnsyncableAccountDone
+    1:1:java.lang.String getInterfaceDescriptor():95:95 -> ʻ
+android.content.ISyncContext -> android.content.ISyncContext:
+# {"id":"sourceFile","fileName":"ISyncContext.java"}
+android.content.ISyncContext$Default -> android.content.ISyncContext$ʻ:
+# {"id":"sourceFile","fileName":"ISyncContext.java"}
+    1:1:void <init>():13:13 -> <init>
+android.content.ISyncContext$Stub -> android.content.ISyncContext$ʼ:
+# {"id":"sourceFile","fileName":"ISyncContext.java"}
+    java.lang.String DESCRIPTOR -> ʻ
+    int TRANSACTION_sendHeartbeat -> ʼ
+    int TRANSACTION_onFinished -> ʽ
+    1:2:void <init>():41:42 -> <init>
+    1:27:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):65:91 -> onTransact
+    28:30:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):84:86 -> onTransact
+    31:32:boolean onTransact(int,android.os.Parcel,android.os.Parcel,int):77:78 -> onTransact
+    1:5:android.content.ISyncContext asInterface(android.os.IBinder):53:57 -> ʻ
+android.content.ISyncContext$Stub$Proxy -> android.content.ISyncContext$ʼ$ʻ:
+# {"id":"sourceFile","fileName":"ISyncContext.java"}
+    android.os.IBinder mRemote -> ʻ
+    1:2:void <init>(android.os.IBinder):100:101 -> <init>
+    1:1:android.os.IBinder asBinder():105:105 -> asBinder
+    1:11:void onFinished(android.content.SyncResult):136:146 -> onFinished
+    12:14:void onFinished(android.content.SyncResult):145:147 -> onFinished
+    1:10:void sendHeartbeat():118:127 -> sendHeartbeat
+    11:13:void sendHeartbeat():126:128 -> sendHeartbeat
+    1:1:java.lang.String getInterfaceDescriptor():109:109 -> ʻ
+android.content.ISyncContext$_Parcel -> android.content.ISyncContext$ʽ:
+# {"id":"sourceFile","fileName":"ISyncContext.java"}
+    1:1:void <init>():167:167 -> <init>
+    1:2:java.lang.Object readTypedObject(android.os.Parcel,android.os.Parcelable$Creator):171:172 -> ʻ
+    3:6:void writeTypedObject(android.os.Parcel,android.os.Parcelable,int):180:183 -> ʻ
+com.phoenix.accounts.BuildConfig -> com.phoenix.accounts.ʼ:
+# {"id":"sourceFile","fileName":"BuildConfig.java"}
+    boolean DEBUG -> ʻ
+    java.lang.String LIBRARY_PACKAGE_NAME -> ʼ
+    java.lang.String BUILD_TYPE -> ʽ
+    java.lang.String DEFAULT_TAG -> ʾ
+    boolean FORCE_LOG -> ʿ
+    1:1:void <init>():6:6 -> <init>
+com.phoenix.accounts.sync1.AdapterImpl -> com.phoenix.accounts.ʻ:
+# {"id":"sourceFile","fileName":"AdapterImpl.java"}
+    android.content.Context mContext -> ʿ
+    1:2:void <init>(android.content.Context):18:19 -> <init>
+    1:3:void cancelSync(android.content.ISyncContext):25:27 -> cancelSync
+    1:7:void onUnsyncableAccount(android.content.ISyncAdapterUnsyncableAccountCallback):33:39 -> onUnsyncableAccount
+    1:41:void startSync(android.content.ISyncContext,java.lang.String,android.accounts.Account,android.os.Bundle):47:87 -> startSync
+com.phoenix.accounts.sync1.AuthService -> com.phoenix.accounts.sync1.AuthService:
+# {"id":"sourceFile","fileName":"AuthService.java"}
+    com.phoenix.accounts.sync1.AuthService$AccountAuthenticator mAccountAuthenticator -> ʻ
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lcom/phoenix/accounts/sync1/AuthService$ʻ;"}
+    1:1:void <init>():16:16 -> <init>
+    1:1:android.os.IBinder onBind(android.content.Intent):79:79 -> onBind
+    1:2:void onCreate():84:85 -> onCreate
+com.phoenix.accounts.sync1.AuthService$AccountAuthenticator -> com.phoenix.accounts.sync1.AuthService$ʻ:
+# {"id":"sourceFile","fileName":"AuthService.java"}
+    android.content.Context mContext -> ʻ
+    1:2:void <init>(android.content.Context):22:23 -> <init>
+    1:4:android.os.Bundle addAccount(android.accounts.AccountAuthenticatorResponse,java.lang.String,java.lang.String,java.lang.String[],android.os.Bundle):29:32 -> addAccount
+    1:7:android.os.Bundle getAuthToken(android.accounts.AccountAuthenticatorResponse,android.accounts.Account,java.lang.String,android.os.Bundle):48:54 -> getAuthToken
+com.phoenix.accounts.sync1.Sync1Manager -> com.phoenix.accounts.sync1.Sync1Manager:
+# {"id":"sourceFile","fileName":"Sync1Manager.java"}
+    com.phoenix.accounts.sync1.Sync1Manager INSTANCE -> ʻ
+    1:1:void <clinit>():23:23 -> <clinit>
+    1:1:void <init>():21:21 -> <init>
+    1:36:void addPeriodicSync(android.content.Context):27:62 -> addPeriodicSync
+    1:10:void removeAccount(android.content.Context):70:79 -> removeAccount
+    1:18:void requestSync(android.content.Context,android.accounts.Account):87:104 -> requestSync
+com.phoenix.accounts.sync1.SyncProvider -> com.phoenix.accounts.sync1.SyncProvider:
+# {"id":"sourceFile","fileName":"SyncProvider.java"}
+    1:1:void <init>():10:10 -> <init>
+    1:1:android.os.Bundle call(java.lang.String,java.lang.String,android.os.Bundle):14:14 -> call
+    1:1:int delete(android.net.Uri,java.lang.String,java.lang.String[]):19:19 -> delete
+    1:1:java.lang.String getType(android.net.Uri):24:24 -> getType
+    1:1:android.net.Uri insert(android.net.Uri,android.content.ContentValues):29:29 -> insert
+    1:2:boolean onCreate():34:35 -> onCreate
+    1:1:android.database.Cursor query(android.net.Uri,java.lang.String[],java.lang.String,java.lang.String[],java.lang.String):41:41 -> query
+    1:1:int update(android.net.Uri,android.content.ContentValues,java.lang.String,java.lang.String[]):46:46 -> update
+com.phoenix.accounts.sync1.SyncService -> com.phoenix.accounts.sync1.SyncService:
+# {"id":"sourceFile","fileName":"SyncService.java"}
+    android.content.ISyncAdapter$Stub mSync1AdapterImpl -> ʻ
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Landroid/content/ISyncAdapter$ʼ;"}
+    1:1:void <init>():9:9 -> <init>
+    1:1:android.os.IBinder onBind(android.content.Intent):15:15 -> onBind
+    1:2:void onCreate():20:21 -> onCreate
+com.phoenix.accounts.sync2.AuthService -> com.phoenix.accounts.sync2.AuthService:
+# {"id":"sourceFile","fileName":"AuthService.java"}
+    com.phoenix.accounts.sync2.AuthService$AccountAuthenticator mAccountAuthenticator -> ʻ
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lcom/phoenix/accounts/sync2/AuthService$ʻ;"}
+    1:1:void <init>():16:16 -> <init>
+    1:1:android.os.IBinder onBind(android.content.Intent):79:79 -> onBind
+    1:2:void onCreate():84:85 -> onCreate
+com.phoenix.accounts.sync2.AuthService$AccountAuthenticator -> com.phoenix.accounts.sync2.AuthService$ʻ:
+# {"id":"sourceFile","fileName":"AuthService.java"}
+    android.content.Context mContext -> ʻ
+    1:2:void <init>(android.content.Context):22:23 -> <init>
+    1:4:android.os.Bundle addAccount(android.accounts.AccountAuthenticatorResponse,java.lang.String,java.lang.String,java.lang.String[],android.os.Bundle):29:32 -> addAccount
+    1:7:android.os.Bundle getAuthToken(android.accounts.AccountAuthenticatorResponse,android.accounts.Account,java.lang.String,android.os.Bundle):48:54 -> getAuthToken
+com.phoenix.accounts.sync2.Sync2Manager -> com.phoenix.accounts.sync2.Sync2Manager:
+# {"id":"sourceFile","fileName":"Sync2Manager.java"}
+    com.phoenix.accounts.sync2.Sync2Manager INSTANCE -> ʻ
+    com.phoenix.accounts.sync2.SyncScheduler mSync2SyncScheduler -> ʼ
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lcom/phoenix/accounts/ˈ;"}
+    1:1:void <clinit>():16:16 -> <clinit>
+    1:1:void <init>():14:14 -> <init>
+    1:2:void addPeriodicSync(android.content.Context):33:34 -> addPeriodicSync
+    1:8:com.phoenix.accounts.sync2.SyncScheduler get(android.content.Context):21:28 -> get
+      # {"id":"com.android.tools.r8.residualsignature","signature":"(Landroid/content/Context;)Lcom/phoenix/accounts/ˈ;"}
+    1:10:void removeAccount(android.content.Context):40:49 -> removeAccount
+com.phoenix.accounts.sync2.SyncAdapterImpl -> com.phoenix.accounts.ˆ:
+# {"id":"sourceFile","fileName":"SyncAdapterImpl.java"}
+    com.phoenix.accounts.sync2.SyncScheduler mSync2SyncScheduler -> ʻ
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lcom/phoenix/accounts/ˈ;"}
+    android.os.Handler mHandler -> ʼ
+    java.lang.String mReset -> ʽ
+    1:3:void <init>(android.content.Context,com.phoenix.accounts.sync2.SyncScheduler):23:25 -> <init>
+      # {"id":"com.android.tools.r8.residualsignature","signature":"(Landroid/content/Context;Lcom/phoenix/accounts/ˈ;)V"}
+    1:23:void onPerformSync(android.accounts.Account,android.os.Bundle,java.lang.String,android.content.ContentProviderClient,android.content.SyncResult):31:53 -> onPerformSync
+    1:1:void lambda$onPerformSync$0():53:53 -> ʻ
+com.phoenix.accounts.sync2.SyncProvider -> com.phoenix.accounts.sync2.SyncProvider:
+# {"id":"sourceFile","fileName":"SyncProvider.java"}
+    1:1:void <init>():10:10 -> <init>
+    1:1:android.os.Bundle call(java.lang.String,java.lang.String,android.os.Bundle):14:14 -> call
+    1:1:int delete(android.net.Uri,java.lang.String,java.lang.String[]):19:19 -> delete
+    1:1:java.lang.String getType(android.net.Uri):24:24 -> getType
+    1:1:android.net.Uri insert(android.net.Uri,android.content.ContentValues):29:29 -> insert
+    1:3:boolean onCreate():34:36 -> onCreate
+    1:1:android.database.Cursor query(android.net.Uri,java.lang.String[],java.lang.String,java.lang.String[],java.lang.String):42:42 -> query
+    1:1:int update(android.net.Uri,android.content.ContentValues,java.lang.String,java.lang.String[]):47:47 -> update
+com.phoenix.accounts.sync2.SyncScheduler -> com.phoenix.accounts.ˈ:
+# {"id":"sourceFile","fileName":"SyncScheduler.java"}
+    java.lang.String mAuthority -> ʻ
+    java.lang.String mType -> ʼ
+    android.accounts.Account mAccount -> ʽ
+    1:4:void <init>(java.lang.String,java.lang.String,java.lang.String):22:25 -> <init>
+    1:8:void addPeriodicSync(android.content.Context):30:37 -> ʻ
+    9:28:void addPeriodicSync(android.content.Context):35:54 -> ʻ
+    29:36:void requestSync(boolean):61:68 -> ʻ
+com.phoenix.accounts.sync2.SyncService -> com.phoenix.accounts.sync2.SyncService:
+# {"id":"sourceFile","fileName":"SyncService.java"}
+    com.phoenix.accounts.sync2.SyncAdapterImpl mSync2SyncAdapterImpl -> ʻ
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lcom/phoenix/accounts/ˆ;"}
+    1:1:void <init>():11:11 -> <init>
+    1:1:android.os.IBinder onBind(android.content.Intent):17:17 -> onBind
+    1:14:void onCreate():22:35 -> onCreate
+com.phoenix.accounts.sync3.AuthService -> com.phoenix.accounts.sync3.AuthService:
+# {"id":"sourceFile","fileName":"AuthService.java"}
+    com.phoenix.accounts.sync3.AuthService$AccountAuthenticator mAccountAuthenticator -> ʻ
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lcom/phoenix/accounts/sync3/AuthService$ʻ;"}
+    1:1:void <init>():17:17 -> <init>
+    1:1:android.os.IBinder onBind(android.content.Intent):80:80 -> onBind
+    1:2:void onCreate():85:86 -> onCreate
+com.phoenix.accounts.sync3.AuthService$AccountAuthenticator -> com.phoenix.accounts.sync3.AuthService$ʻ:
+# {"id":"sourceFile","fileName":"AuthService.java"}
+    android.content.Context mContext -> ʻ
+    1:2:void <init>(android.content.Context):23:24 -> <init>
+    1:4:android.os.Bundle addAccount(android.accounts.AccountAuthenticatorResponse,java.lang.String,java.lang.String,java.lang.String[],android.os.Bundle):30:33 -> addAccount
+    1:7:android.os.Bundle getAuthToken(android.accounts.AccountAuthenticatorResponse,android.accounts.Account,java.lang.String,android.os.Bundle):49:55 -> getAuthToken
+com.phoenix.accounts.sync3.Sync3Manager -> com.phoenix.accounts.sync3.Sync3Manager:
+# {"id":"sourceFile","fileName":"Sync3Manager.java"}
+    com.phoenix.accounts.sync3.Sync3Manager INSTANCE -> ʻ
+    1:1:void <clinit>():23:23 -> <clinit>
+    1:1:void <init>():21:21 -> <init>
+    1:36:void addPeriodicSync(android.content.Context):27:62 -> addPeriodicSync
+    1:10:void removeAccount(android.content.Context):70:79 -> removeAccount
+    1:19:void requestSync(android.content.Context,android.accounts.Account,boolean):87:105 -> requestSync
+com.phoenix.accounts.sync3.SyncAdapterImpl -> com.phoenix.accounts.ʾ:
+# {"id":"sourceFile","fileName":"SyncAdapterImpl.java"}
+    android.content.Context mContext -> ʿ
+    1:2:void <init>(android.content.Context):20:21 -> <init>
+    1:1:void cancelSync(android.content.ISyncContext):26:26 -> cancelSync
+    1:4:void onUnsyncableAccount(android.content.ISyncAdapterUnsyncableAccountCallback):33:36 -> onUnsyncableAccount
+    1:45:void startSync(android.content.ISyncContext,java.lang.String,android.accounts.Account,android.os.Bundle):45:89 -> startSync
+    46:56:void startSync(android.content.ISyncContext,java.lang.String,android.accounts.Account,android.os.Bundle):73:83 -> startSync
+com.phoenix.accounts.sync3.SyncAdapterImpl2 -> com.phoenix.accounts.ʿ:
+# {"id":"sourceFile","fileName":"SyncAdapterImpl2.java"}
+    1:1:void <init>(android.content.Context):17:17 -> <init>
+    1:1:void cancelSync(android.content.ISyncContext):23:23 -> cancelSync
+    1:4:void onUnsyncableAccount(android.content.ISyncAdapterUnsyncableAccountCallback):31:34 -> onUnsyncableAccount
+    1:45:void startSync(android.content.ISyncContext,java.lang.String,android.accounts.Account,android.os.Bundle):43:87 -> startSync
+    46:56:void startSync(android.content.ISyncContext,java.lang.String,android.accounts.Account,android.os.Bundle):71:81 -> startSync
+com.phoenix.accounts.sync3.SyncProvider -> com.phoenix.accounts.sync3.SyncProvider:
+# {"id":"sourceFile","fileName":"SyncProvider.java"}
+    1:1:void <init>():10:10 -> <init>
+    1:1:android.os.Bundle call(java.lang.String,java.lang.String,android.os.Bundle):14:14 -> call
+    1:1:int delete(android.net.Uri,java.lang.String,java.lang.String[]):19:19 -> delete
+    1:1:java.lang.String getType(android.net.Uri):24:24 -> getType
+    1:1:android.net.Uri insert(android.net.Uri,android.content.ContentValues):29:29 -> insert
+    1:2:boolean onCreate():34:35 -> onCreate
+    1:1:android.database.Cursor query(android.net.Uri,java.lang.String[],java.lang.String,java.lang.String[],java.lang.String):41:41 -> query
+    1:1:int update(android.net.Uri,android.content.ContentValues,java.lang.String,java.lang.String[]):46:46 -> update
+com.phoenix.accounts.sync3.SyncService -> com.phoenix.accounts.sync3.SyncService:
+# {"id":"sourceFile","fileName":"SyncService.java"}
+    android.content.ISyncAdapter$Stub mSyncAdapterServer -> ʻ
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Landroid/content/ISyncAdapter$ʼ;"}
+    1:1:void <init>():9:9 -> <init>
+    1:1:android.os.IBinder onBind(android.content.Intent):15:15 -> onBind
+    1:2:void onCreate():20:21 -> onCreate
+com.phoenix.accounts.sync3.SyncService2 -> com.phoenix.accounts.sync3.SyncService2:
+# {"id":"sourceFile","fileName":"SyncService2.java"}
+    android.content.ISyncAdapter$Stub mSyncAdapterServer -> ʻ
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Landroid/content/ISyncAdapter$ʼ;"}
+    1:1:void <init>():9:9 -> <init>
+    1:1:android.os.IBinder onBind(android.content.Intent):15:15 -> onBind
+    1:2:void onCreate():20:21 -> onCreate
+com.phoenix.accounts.utils.L -> com.phoenix.accounts.ʽ:
+# {"id":"sourceFile","fileName":"L.java"}
+    java.lang.String TAG -> ʻ
+    1:1:void <init>():23:23 -> <init>
+    1:1:boolean isLoggable(int):28:28 -> ʻ
+    1:1:void d(java.lang.String):41 -> ʻ
+    2:3:void d(java.lang.String):42:43 -> ʻ
+    4:4:boolean isLoggable(int):28:28 -> ʻ
+    4:4:void e(java.lang.String,java.lang.Throwable):73 -> ʻ
+    5:6:void e(java.lang.String,java.lang.Throwable):74:75 -> ʻ
+    7:7:boolean isLoggable(int):28:28 -> ʻ
+    7:7:void logs(java.lang.Object[]):81 -> ʻ
+    8:9:void logs(java.lang.Object[]):82:83 -> ʻ
+    10:14:java.lang.String getSplitter(int):114:118 -> ʻ
+    15:26:java.lang.String getMethodNameAndLineNumber():123:134 -> ʻ
+    1:1:boolean isLoggable(int):28:28 -> ʼ
+    1:1:void e(java.lang.String):65 -> ʼ
+    2:3:void e(java.lang.String):66:67 -> ʼ
+    4:4:boolean isLoggable(int):28:28 -> ʼ
+    5:25:java.lang.String processBody(java.lang.Object[]):90:110 -> ʼ
+    1:1:boolean isLoggable(int):28:28 -> ʽ
+    1:1:void i(java.lang.String):49 -> ʽ
+    2:3:void i(java.lang.String):50:51 -> ʽ
+    1:16:void recordOperation(java.lang.String):140:155 -> ʾ
+    1:1:boolean isLoggable(int):28:28 -> ʿ
+    1:1:void v(java.lang.String):33 -> ʿ
+    2:3:void v(java.lang.String):34:35 -> ʿ
+    1:1:boolean isLoggable(int):28:28 -> ˆ
+    1:1:void w(java.lang.String):57 -> ˆ
+    2:3:void w(java.lang.String):58:59 -> ˆ

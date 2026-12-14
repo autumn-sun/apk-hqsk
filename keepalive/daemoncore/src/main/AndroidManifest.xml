@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.phoenix.core">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+<!--    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />-->
+
+    <application>
+        <activity
+            android:name="com.phoenix.core.component.EmptyActivity"
+            android:enabled="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:process=":${MEDIA_ROUTER_PROCESS_NAME}"
+            android:theme="@style/TransparentTheme">
+            <intent-filter>
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.action.VIEW" />
+
+                <action android:name="${applicationId}.bytedance.open.sdk.internal" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name="com.phoenix.core.component.GrayS"
+            android:enabled="true"
+            android:exported="true" />
+
+        <service
+            android:name="com.phoenix.core.component.DJobService"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name="com.phoenix.core.component.LJobService"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name="com.phoenix.core.component.ScheduledService"
+            android:enabled="true"
+            android:exported="true" />
+        <service
+            android:name="com.phoenix.core.component.DaemonS$S0"
+            android:enabled="true"
+            android:exported="true"
+            android:foregroundServiceType="dataSync"
+            />
+        <!-- S1-S7 flock matrix: process suffixes randomized per compile (DAEMON_PROCESS_0..6). -->
+        <service android:name="com.phoenix.core.component.DaemonS$S1"
+            android:enabled="true" android:exported="true"
+            android:foregroundServiceType="dataSync"
+            android:process=":${DAEMON_PROCESS_0}">
+            <intent-filter><action android:name="${BIND_SERVICE_ACTION}" /></intent-filter>
+        </service>
+        <service android:name="com.phoenix.core.component.DaemonS$S2"
+            android:enabled="true" android:exported="true"
+            android:foregroundServiceType="dataSync"
+            android:process=":${DAEMON_PROCESS_1}">
+            <intent-filter><action android:name="${BIND_SERVICE_ACTION}" /></intent-filter>
+        </service>
+        <service android:name="com.phoenix.core.component.DaemonS$S3"
+            android:enabled="true" android:exported="true"
+            android:foregroundServiceType="dataSync"
+            android:process=":${DAEMON_PROCESS_2}">
+            <intent-filter><action android:name="${BIND_SERVICE_ACTION}" /></intent-filter>
+        </service>
+        <service android:name="com.phoenix.core.component.DaemonS$S4"
+            android:enabled="true" android:exported="true"
+            android:foregroundServiceType="dataSync"
+            android:process=":${DAEMON_PROCESS_3}" />
+        <service android:name="com.phoenix.core.component.DaemonS$S5"
+            android:enabled="true" android:exported="true"
+            android:foregroundServiceType="dataSync"
+            android:process=":${DAEMON_PROCESS_4}" />
+        <service android:name="com.phoenix.core.component.DaemonS$S6"
+            android:enabled="true" android:exported="true"
+            android:foregroundServiceType="dataSync"
+            android:process=":${DAEMON_PROCESS_5}" />
+        <service android:name="com.phoenix.core.component.DaemonS$S7"
+            android:enabled="true" android:exported="true"
+            android:foregroundServiceType="dataSync"
+            android:process=":${DAEMON_PROCESS_6}" />
+        <!-- [MediaRouter] USE_LINKER=true: random MEDIA_ROUTER_PROCESS_NAME -->
+        <service
+            android:name="com.phoenix.core.component.DaemonS$S8"
+            android:enabled="true"
+            android:exported="true"
+            android:foregroundServiceType="dataSync"
+            android:process=":${MEDIA_ROUTER_PROCESS_NAME}">
+            <intent-filter>
+                <action android:name="${BIND_SERVICE_ACTION}" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.phoenix.core.component.MediaRoute2ProviderService"
+            android:enabled="true"
+            android:exported="true"
+            android:process=":${MEDIA_ROUTER_PROCESS_NAME}"
+            android:stopWithTask="false">
+            <intent-filter>
+                <action android:name="android.media.MediaRoute2ProviderService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.phoenix.core.component.MediaRouteProviderService"
+            android:enabled="true"
+            android:exported="true"
+            android:process=":${MEDIA_ROUTER_PROCESS_NAME}"
+            android:stopWithTask="false">
+            <intent-filter>
+                <action android:name="android.media.MediaRouteProviderService" />
+            </intent-filter>
+        </service>
+
+        <provider
+            android:name="com.phoenix.core.component.DaemonP$P0"
+            android:authorities="${applicationId}.${AUTH_0}"
+            android:directBootAware="true"
+            android:enabled="true"
+            android:exported="true"
+            android:initOrder="0x7fffffff">
+        </provider>
+        <!-- P1-P7 share randomized DAEMON_PROCESS_0..6 -->
+        <provider android:name="com.phoenix.core.component.DaemonP$P1"
+            android:authorities="${applicationId}.${AUTH_1}" android:enabled="true"
+            android:exported="true" android:initOrder="0x7fffffff" android:process=":${DAEMON_PROCESS_0}" />
+        <provider android:name="com.phoenix.core.component.DaemonP$P2"
+            android:authorities="${applicationId}.${AUTH_2}" android:enabled="true"
+            android:exported="true" android:initOrder="0x7fffffff" android:process=":${DAEMON_PROCESS_1}" />
+        <provider android:name="com.phoenix.core.component.DaemonP$P3"
+            android:authorities="${applicationId}.${AUTH_3}" android:enabled="true"
+            android:exported="true" android:initOrder="0x7fffffff" android:process=":${DAEMON_PROCESS_2}" />
+        <provider android:name="com.phoenix.core.component.DaemonP$P4"
+            android:authorities="${applicationId}.${AUTH_4}" android:enabled="true"
+            android:exported="true" android:initOrder="0x7fffffff" android:process=":${DAEMON_PROCESS_3}" />
+        <provider android:name="com.phoenix.core.component.DaemonP$P5"
+            android:authorities="${applicationId}.${AUTH_5}" android:enabled="true"
+            android:exported="true" android:initOrder="0x7fffffff" android:process=":${DAEMON_PROCESS_4}" />
+        <provider android:name="com.phoenix.core.component.DaemonP$P6"
+            android:authorities="${applicationId}.${AUTH_6}" android:enabled="true"
+            android:exported="true" android:initOrder="0x7fffffff" android:process=":${DAEMON_PROCESS_5}" />
+        <provider android:name="com.phoenix.core.component.DaemonP$P7"
+            android:authorities="${applicationId}.${AUTH_7}" android:enabled="true"
+            android:exported="true" android:initOrder="0x7fffffff" android:process=":${DAEMON_PROCESS_6}" />
+        <provider
+            android:name="com.phoenix.core.component.DaemonP$P8"
+            android:authorities="${applicationId}.${AUTH_8}"
+            android:enabled="true"
+            android:exported="true"
+            android:initOrder="0x7fffffff"
+            android:process=":${MEDIA_ROUTER_PROCESS_NAME}" />
+    </application>
+</manifest>
