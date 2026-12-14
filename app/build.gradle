@@ -71,8 +71,8 @@ android {
 
     defaultConfig {
         applicationId = appPackage
-        minSdk = 28
-        targetSdk = 36
+        minSdk = 24
+        targetSdk = 30
         versionCode = 10012
         versionName = '1.00.12'
         buildConfigField 'int', 'BUSINESS_APP_ID', '6007'
