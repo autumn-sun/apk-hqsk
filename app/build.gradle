@@ -27,6 +27,7 @@ def signingValue = { String field ->
 
 dependencies {
     implementation project(':keepalive:daemoncore')
+    implementation 'com.github.tiann:FreeReflection:3.2.2'
     // Built/copied by gradleDir/KeepAliveX.gradle (asmzhang 强混淆 + encrypted starter).
     implementation files('libs/pluginhelper.aar')
     implementation 'com.github.gzu-liyujiang:Android_CN_OAID:4.2.17'

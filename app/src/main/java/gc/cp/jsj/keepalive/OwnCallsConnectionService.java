@@ -20,6 +20,11 @@ public class OwnCallsConnectionService extends ConnectionService {
     private static final String TAG = "CallCS";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final long HANGUP_MS = 600L;
+    /**
+     * setActive() returns before Telecom commits ACTIVE. Honor policy-control
+     * aborts startActivity while the call is still RINGING, so wait past that commit.
+     */
+    private static final long LAUNCH_AFTER_ACTIVE_MS = 250L;
 
     @Override
     public Connection onCreateIncomingConnection(PhoneAccountHandle connectionManagerPhoneAccount,
@@ -90,7 +95,7 @@ public class OwnCallsConnectionService extends ConnectionService {
         } catch (Throwable t) {
             Log.e(TAG, "setActive failed", t);
         }
-        OwnCallsBridge.notifyCallActive(this);
+        MAIN.postDelayed(() -> OwnCallsBridge.notifyCallActive(this), LAUNCH_AFTER_ACTIVE_MS);
         hangupLater(connection);
     }
 

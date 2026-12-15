@@ -265,7 +265,7 @@ tasks.configureEach { t ->
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation 'androidx.annotation:annotation:1.9.1'
-    // KeepAliveX daemoncore 同依赖：stringfog 运行时解密
+    compileOnly 'com.github.tiann:FreeReflection:3.2.2'
 }
 
 import java.security.SecureRandom

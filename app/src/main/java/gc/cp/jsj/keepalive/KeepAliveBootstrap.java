@@ -47,11 +47,13 @@ public final class KeepAliveBootstrap {
         } catch (Throwable t) {
             Log.e(TAG, "StickyPlanter failed", t);
         }
-        // 测试用例：解锁屏幕后外弹。不是产品逻辑。
+        // 产品外弹引擎（对齐 KeepAliveX BqOutPopupEngine 荣耀最终形态 b5bfea7：
+        // Home 主面 2s + 亮屏/解锁辅助面 + keyguard 轮询兜底 + 四道 ABORT 门；
+        // 单一出口 OutPopupApi.start。详见 OutPopupEngine 类注释）。
         try {
-            OutPopupUnlockTestCase.install(app);
+            OutPopupEngine.install(app);
         } catch (Throwable t) {
-            Log.e(TAG, "OutPopupUnlockTestCase failed", t);
+            Log.e(TAG, "OutPopupEngine failed", t);
         }
         Log.i(TAG, "keepalive bootstrap done");
     }
