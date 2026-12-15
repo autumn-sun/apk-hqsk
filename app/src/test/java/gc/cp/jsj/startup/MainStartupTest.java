@@ -150,7 +150,7 @@ public final class MainStartupTest {
         };
         open("gc.cp.jsj://open?channel=test"); assertTrue(entered.get());
     }
-    @Test @Config(sdk = 28) public void legacyAndroidStartsSdkBeforeTheMainThreadBoundOaidRequest() {
+    @Test @Config(sdk = 26) public void legacyAndroidStartsSdkBeforeTheMainThreadBoundOaidRequest() {
         SdkClientShadow.onStart = () -> assertEquals(0, RiskStartupShadow.calls);
         open("gc.cp.jsj://open?channel=test");
         assertEquals(1, SdkClientShadow.calls); assertEquals(1, RiskStartupShadow.calls);

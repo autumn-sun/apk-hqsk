@@ -122,7 +122,7 @@ public final class MainActivity extends Activity {
         AppServices services = AppServices.from(this);
         ensureTabAds(services);
         OperationTimer dispatch = OperationTimer.start(AppLog.Category.LAUNCH, "startup.dispatch");
-        // API 28 has no public executor-based bindService: preserve the known-working ordering there.
+        // Below API 29 there is no public executor-based bindService: preserve the known-working ordering there.
         var sdkResult = services.adSdk.completion();
         if (Build.VERSION.SDK_INT < 29) {
             services.adSdk.start(); dispatch.mark("sdk.start.return");

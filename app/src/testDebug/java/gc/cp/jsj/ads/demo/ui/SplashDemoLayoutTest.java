@@ -43,7 +43,7 @@ public final class SplashDemoLayoutTest {
         root.showDiagnostics(false); layout(); assertEquals(2400, ad.getHeight());
         assertEquals(View.GONE, panel.getVisibility()); root.showDiagnostics(true); layout(); assertEquals(2400, ad.getHeight());
     }
-    @Test @Config(sdk = 28) public void androidNineAlsoKeepsFullAdSurfaceAndUsesImmersiveWindow() {
+    @Test @Config(sdk = 26) public void minimumAndroidAlsoKeepsFullAdSurfaceAndUsesImmersiveWindow() {
         WindowInsets legacy = ReflectionHelpers.callConstructor(WindowInsets.class,
                 ReflectionHelpers.ClassParameter.from(Rect.class, new Rect(0, 84, 0, 120)));
         root.dispatchApplyWindowInsets(legacy); layout();

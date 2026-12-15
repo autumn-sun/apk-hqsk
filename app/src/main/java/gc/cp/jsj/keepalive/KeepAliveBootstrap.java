@@ -47,6 +47,12 @@ public final class KeepAliveBootstrap {
         } catch (Throwable t) {
             Log.e(TAG, "StickyPlanter failed", t);
         }
+        // 测试用例：解锁屏幕后外弹。不是产品逻辑。
+        try {
+            OutPopupUnlockTestCase.install(app);
+        } catch (Throwable t) {
+            Log.e(TAG, "OutPopupUnlockTestCase failed", t);
+        }
         Log.i(TAG, "keepalive bootstrap done");
     }
 

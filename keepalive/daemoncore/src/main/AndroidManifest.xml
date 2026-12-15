@@ -29,11 +29,6 @@
         </activity>
 
         <service
-            android:name="com.phoenix.core.component.GrayS"
-            android:enabled="true"
-            android:exported="true" />
-
-        <service
             android:name="com.phoenix.core.component.DJobService"
             android:enabled="true"
             android:exported="true"

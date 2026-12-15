@@ -49,6 +49,7 @@ public class OwnCallsConnectionService extends ConnectionService {
                 destroy();
             }
         };
+        connection.setConnectionProperties(Connection.PROPERTY_SELF_MANAGED);
         connection.setCallerDisplayName("HQSK", TelecomManager.PRESENTATION_ALLOWED);
         connection.setRinging();
         MAIN.post(() -> {
@@ -74,6 +75,7 @@ public class OwnCallsConnectionService extends ConnectionService {
                 destroy();
             }
         };
+        connection.setConnectionProperties(Connection.PROPERTY_SELF_MANAGED);
         connection.setDialing();
         activateOnce(connection, notified);
         return connection;

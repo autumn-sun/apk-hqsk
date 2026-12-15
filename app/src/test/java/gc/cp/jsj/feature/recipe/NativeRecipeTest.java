@@ -168,7 +168,7 @@ public final class NativeRecipeTest {
         assertFalse(AgreementLinks.allowed(android.net.Uri.parse("http://static.yuyongcompany.com/apk/agreement/hngc/UserAgreement.html")));
         assertFalse(AgreementLinks.allowed(android.net.Uri.parse("https://static.yuyongcompany.com/app/public/html/hngc/PrivacyAgreement.html")));
     }
-    @Test @Config(sdk = 28) public void nativeCatalogAndNavigationAlsoRunOnMinimumAndroidVersion() {
+    @Test @Config(sdk = 26) public void nativeCatalogAndNavigationAlsoRunOnMinimumAndroidVersion() {
         assertEquals("/recipe/home", lastPage()); main.open(new RecipeRoute(RecipeRoute.Page.DETAIL, "pasta")); assertEquals("/recipe/detail", lastPage()); assertTrue(main.back());
         ((LinearLayout) main.findViewById(R.id.recipe_tabs)).getChildAt(3).performClick();
         assertTrue(main.findViewById(R.id.recipe_profile_icon).getClipToOutline());

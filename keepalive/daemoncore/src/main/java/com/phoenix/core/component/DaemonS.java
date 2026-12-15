@@ -314,9 +314,6 @@ public abstract class DaemonS extends Service {
                     } else {
                         showNotificationFallback();
                     }
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) {
-                        startService(new Intent(mContext, GrayS.class));
-                    }
                 }
             }
         }

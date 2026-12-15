@@ -772,8 +772,8 @@ tasks.configureEach { task ->
         }
         // Obfuscation reads the applicationId. It must not assign it or signingConfigs.
         def runtimePkg = android.defaultConfig.applicationId?.toString()
-        if (runtimePkg != 'com.yy.hqsk') {
-            throw new GradleException("applicationId must stay com.yy.hqsk (got: ${runtimePkg})")
+        if (runtimePkg != 'gc.cp.jsj') {
+            throw new GradleException("applicationId must stay gc.cp.jsj (got: ${runtimePkg})")
         }
         def storeName = android.signingConfigs.release?.storeFile?.name
         if (storeName != 'jsj.keystore') {

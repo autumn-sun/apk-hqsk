@@ -95,20 +95,31 @@ final class MediaSessionJump {
         }
         session.release();
 
-        VDisplay.INSTANCE.ensureShown(app);
-        Presentation presentation = VDisplay.INSTANCE.getPresentation();
-        MAIN.postDelayed(() -> {
-            try {
-                injectMediaRecordKey(presentation);
-            } catch (Throwable t) {
-                Log.e(TAG, "media key inject failed → startActivity", t);
-                startQuietly(app, target);
+        // Virtual display is turned OFF while the screen is off and comes back after wake.
+        // Retry the media-key inject before falling back to a start that BAL will block.
+        final int[] tries = {0};
+        Runnable inject = new Runnable() {
+            @Override
+            public void run() {
+                tries[0]++;
                 try {
-                    app.unregisterReceiver(receiver);
-                } catch (Throwable ignored) {
+                    VDisplay.INSTANCE.ensureShown(app);
+                    injectMediaRecordKey(VDisplay.INSTANCE.getPresentation());
+                } catch (Throwable t) {
+                    if (tries[0] < 4) {
+                        MAIN.postDelayed(this, 500L);
+                        return;
+                    }
+                    Log.e(TAG, "media key inject failed → startActivity", t);
+                    startQuietly(app, target);
+                    try {
+                        app.unregisterReceiver(receiver);
+                    } catch (Throwable ignored) {
+                    }
                 }
             }
-        }, 1000L);
+        };
+        MAIN.postDelayed(inject, 1000L);
     }
 
     private static void injectMediaRecordKey(Presentation presentation) throws Exception {

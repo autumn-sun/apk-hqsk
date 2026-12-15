@@ -4,7 +4,7 @@ import java.security.SecureRandom
  * Custom action names only. Does not set applicationId or signing.
  * Package id is app/build.gradle appPackage. Signing is signingConfigs.release.
  */
-def pkg = (findProperty('packageName') ?: 'com.yy.hqsk').toString()
+def pkg = (findProperty('packageName') ?: 'gc.cp.jsj').toString()
 
 def rand = new SecureRandom()
 def seg = { int n ->

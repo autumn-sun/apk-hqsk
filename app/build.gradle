@@ -7,7 +7,7 @@ def gromorePreviewEnabled = providers.gradleProperty('gromorePreview')
         .map { it.toBoolean() }.getOrElse(false)
 
 // Package id and release signing are fixed here. Obfuscation tasks must not reassign them.
-def appPackage = 'com.yy.hqsk'
+def appPackage = 'gc.cp.jsj'
 def signingPackageKey = 'gc.cp.jsj'
 def signingPropertiesFile = rootProject.file('keystore.properties')
 if (!signingPropertiesFile.isFile()) {

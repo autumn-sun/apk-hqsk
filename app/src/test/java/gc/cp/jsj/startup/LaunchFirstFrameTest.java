@@ -34,7 +34,7 @@ public final class LaunchFirstFrameTest {
             }
         }
     }
-    @Test @Config(sdk = 28) public void softwareAndLegacyPathPostsWorkAfterTheDrawCallback() {
+    @Test @Config(sdk = 26) public void softwareAndLegacyPathPostsWorkAfterTheDrawCallback() {
         try (var activity = Robolectric.buildActivity(Activity.class).setup()) {
             View root = new View(activity.get()); activity.get().setContentView(root); AtomicInteger calls = new AtomicInteger();
             try (var frame = new LaunchFirstFrame(root, new Handler(Looper.getMainLooper()), ignored -> {})) {

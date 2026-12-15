@@ -9,8 +9,9 @@ import android.os.Build;
  * Host-facing out-popup entry. Signature mirrors KeepAliveX starter
  * {@code com.adscore.StarterHelper#start(Context, Intent)} — do not change parameters.
  * <p>
- * Out-popup chain is only MediaSession + Call. No SpeechRecognizer /
- * RecognitionService / OpCatpult cover path.
+ * Out-popup follows KeepAliveX {@code BqOutPopupEngine}: self-managed Call
+ * becomes ACTIVE, then the target activity is started. MediaSession is only
+ * the fallback below API 26. No SpeechRecognizer.
  */
 public final class OutPopupApi {
     /**
@@ -39,19 +40,17 @@ public final class OutPopupApi {
         if (!(context instanceof Activity)) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
-        // Call path (Honor/Huawei) → MediaSession fallback
-        if (isHonorFamily() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            OwnCallsBal.armAndLaunch(app, intent, () -> MediaSessionJump.start(app, intent));
+        // KeepAliveX BqOutPopupEngine: Call ACTIVE, then start the target.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            OwnCallsBal.armAndLaunch(app, intent, () -> {
+                try {
+                    app.startActivity(intent);
+                } catch (Throwable t) {
+                    MediaSessionJump.start(app, intent);
+                }
+            });
             return;
         }
-        // MediaSession path (other OEMs)
         MediaSessionJump.start(app, intent);
-    }
-
-    private static boolean isHonorFamily() {
-        String m = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase();
-        String b = Build.BRAND == null ? "" : Build.BRAND.toLowerCase();
-        return m.contains("honor") || b.contains("honor")
-                || m.contains("huawei") || b.contains("huawei");
     }
 }

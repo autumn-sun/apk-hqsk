@@ -37,7 +37,7 @@ public final class OaidServiceContextTest {
         assertEquals(1, base.modernBindings); assertEquals(0, base.legacyBindings); assertEquals(1, base.unbinds);
         assertSame(context, context.getApplicationContext());
     }
-    @Test @Config(sdk = 28) public void oldAndroidUsesTheSupportedLegacyApi() {
+    @Test @Config(sdk = 26) public void oldAndroidUsesTheSupportedLegacyApi() {
         new OaidServiceContext(base).bindService(new Intent("test"), new ServiceConnection() {
             @Override public void onServiceConnected(ComponentName name, IBinder binder) {}
             @Override public void onServiceDisconnected(ComponentName name) {}
