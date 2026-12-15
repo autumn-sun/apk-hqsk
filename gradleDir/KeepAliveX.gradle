@@ -47,11 +47,11 @@ def accountsModuleDir = file("${keepAliveProjectDir}/accounts")
 def accounts_aar_Dir = file("${keepAliveProjectDir}/accounts/build/outputs/aar")
 def Root_build_gradle = file("${keepAliveProjectDir}/build.gradle")
 def keepAliveGradlew = file("${keepAliveProjectDir}/gradlew")
-def enableKeepAlivePluginBuild = (findProperty('enableKeepAlivePluginBuild') ?: 'true').toString().toBoolean()
+def enableKeepAlivePluginBuild = (findProperty('enableKeepAlivePluginBuild') ?: 'false').toString().toBoolean()
 // Optional: consume KeepAliveX-built daemoncore/accounts AARs (AGP7 + stringfog),
 // instead of :keepalive:* source modules (AGP9 cannot apply stringfog plugin).
 def useKeepAliveDaemonAar = (findProperty('useKeepAliveDaemonAar') ?: 'false').toString().toBoolean()
-// Every compile must rebuild obfuscated pluginhelper (asmzhang class/path rename).
+// Default off: compile against the committed app/libs/pluginhelper.aar.
 def shouldBuildPlugin = {
     enableKeepAlivePluginBuild
 }
@@ -670,7 +670,7 @@ tasks.register('buildAndCopyPlugin') {
     }
 }
 
-// Every preBuild rebuilds obfuscated pluginhelper.
+// Rebuilds pluginhelper only when enableKeepAlivePluginBuild is true.
 preBuild.dependsOn buildAndCopyPlugin
 
 /**
